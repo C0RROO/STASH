@@ -33,11 +33,10 @@
   line-height: 1;
 }
 .brand-mark {
-  width: 26px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
   flex-shrink: 0;
-  margin-top: -5px;
 }
 
 .brand span {

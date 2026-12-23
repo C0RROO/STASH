@@ -17,14 +17,14 @@ export function gateHTML() {
     <div class="gate-bg" aria-hidden="true"><i class="gate-glow g1"></i><i class="gate-glow g2"></i></div>
 
     <section class="gate-stage gate-loading" aria-label="Загрузка">
-      <div class="gate-logo-wrap load-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="151"></div>
+      <div class="gate-logo-wrap load-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="132"></div>
       <div class="gate-brand">ST<span>A</span>SH</div>
       <div class="gate-loader"><i></i><i></i><i></i></div>
     </section>
 
     <section class="gate-stage gate-login" aria-label="Вход">
       <div class="gate-card">
-        <div class="gate-logo-wrap card-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="151"></div>
+        <div class="gate-logo-wrap card-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="132"></div>
         <div class="gate-brand">ST<span>A</span>SH</div>
         <h1 class="gate-title">Твои деньги. Твои правила.</h1>
         <p class="gate-lead">STASH отложит на платежи и цель, а остальное сделает свободными деньгами и разделит по дням — чтобы было видно, сколько можно тратить.</p>
@@ -42,7 +42,7 @@ export function gateHTML() {
     </section>
 
     <section class="gate-stage gate-error" aria-label="Ошибка">
-      <div class="gate-logo-wrap small"><img class="gate-logo" src="${logoUrl}" alt="" width="88" height="101"></div>
+      <div class="gate-logo-wrap small"><img class="gate-logo" src="${logoUrl}" alt="" width="88" height="88"></div>
       <div class="gate-brand sm">ST<span>A</span>SH</div>
       <p class="gate-error big" id="gateFatal"></p>
       <div class="gate-actions">
@@ -77,7 +77,7 @@ export function showSplash(profile) {
 export function splashHTML() {
   return `<div class="splash" id="splash" aria-live="polite">
     <div class="splash-inner">
-      <div class="gate-logo-wrap"><img class="gate-logo" src="${logoUrl}" alt="" width="116" height="133"></div>
+      <div class="gate-logo-wrap"><img class="gate-logo" src="${logoUrl}" alt="" width="116" height="116"></div>
       <div class="splash-hi">Привет!</div>
       <div class="splash-sub"></div>
     </div>

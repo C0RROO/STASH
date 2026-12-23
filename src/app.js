@@ -66,7 +66,7 @@ function syncIcon(state) {
 function topbarHTML() {
   return `<header class="topbar">
     <button type="button" class="brand" data-action="nav" data-view="home" aria-label="STASH — на главную">
-      <img class="brand-mark" src="${logoUrl}" alt="" width="26" height="26"><span class="brand-text">ST<span>A</span>SH</span>
+      <img class="brand-mark" src="${logoUrl}" alt="" width="30" height="30"><span class="brand-text">ST<span>A</span>SH</span>
     </button>
     <div class="topbar-tools">
       <button type="button" class="tool-btn sheet-btn" data-action="open-sheet" id="sheetBtn" aria-label="Дополнительно" title="Дополнительно">${icon('layers', { size: 17 })}</button>

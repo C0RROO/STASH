@@ -26,7 +26,7 @@ npm run build    # сборка одного файла dist/index.html
 Что добавлено:
 
 - `public/manifest.webmanifest` — имя, иконки, `display: standalone`, тема и цвета запуска.
-- `public/icons/` — иконки 192/512 (any), 512 maskable, `apple-touch-icon` 180×180, favicon.
+- `public/icons/` — иконки без фона: `android-chrome-192x192.png`, `android-chrome-512x512.png`, `apple-touch-icon.png` 180×180, `favicon-16x16.png`, `favicon-32x32.png`, `favicon.ico` (дублируется в `public/favicon.ico`).
 - `public/sw.js` — service worker: кэширует оболочку приложения (сеть в приоритете, кэш — запасной вариант при плохой связи);
   запросы к Firebase не перехватывает.
 - `src/pwa.js` — регистрация service worker и подсказка по установке в настройках (Настройки → «Приложение»).

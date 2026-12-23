@@ -2,15 +2,16 @@
 // с домашнего экрана как отдельное приложение и не показывало «нет сети» при плохом связи.
 // Запросы к Firebase и любые не-GET запросы не трогаем.
 
-const CACHE = 'stash-shell-v1';
+const CACHE = 'stash-shell-v3';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './favicon.ico',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/maskable-512.png',
+  './icons/favicon-16x16.png',
+  './icons/favicon-32x32.png',
+  './icons/android-chrome-192x192.png',
+  './icons/android-chrome-512x512.png',
   './icons/apple-touch-icon.png',
 ];
 
