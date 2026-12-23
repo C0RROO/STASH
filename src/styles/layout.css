@@ -1,0 +1,235 @@
+/* Каркас приложения: контент по центру и плавающая нижняя навигация-пилюля. */
+
+.app-shell {
+  display: block;
+  min-height: 100vh;
+}
+
+.main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 25px clamp(16px, 3vw, 34px) 124px;
+}
+
+/* Верхняя строка: бренд и быстрые переключатели */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 54px;
+  margin-bottom: 26px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: 5px;
+  color: var(--text);
+  padding: 0;
+  line-height: 1;
+}
+.brand-mark {
+  width: 26px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+  margin-top: -5px;
+}
+
+.brand span {
+  color: var(--faint);
+}
+
+.brand:hover span {
+  color: var(--muted);
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--muted);
+  transition: color var(--dur-fast), background var(--dur-fast), border-color var(--dur-fast);
+}
+
+.tool-btn:hover {
+  color: var(--text);
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+}
+
+.tool-btn.muted {
+  color: var(--faint);
+}
+
+.tool-btn[hidden] {
+  display: none;
+}
+
+/* Нижняя навигация — по образцу .nav из stash.html */
+.nav {
+  position: fixed;
+  z-index: 40;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--line-strong);
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.2);
+  border-radius: 17px;
+  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.55);
+}
+
+.nav button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 11px 17px;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: color 0.22s ease, background 0.22s ease;
+  white-space: nowrap;
+}
+
+.nav button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nav button:hover {
+  color: var(--text);
+  background: var(--nav-hover);
+}
+
+.nav button.active {
+  background: var(--nav-active);
+  color: var(--nav-active-text);
+}
+
+.nav button:focus-visible {
+  outline-offset: -2px;
+}
+
+.view {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  display: none;
+}
+
+/* Анимация входа — только при переключении экрана (класс enter ставит showView). */
+.view.active {
+  display: block;
+}
+
+.view.active.enter {
+  animation: view-enter var(--dur-slow) ease both;
+}
+
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-w);
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: calc(var(--sp-3) * -1 + 2px);
+}
+
+.section-head h2 {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.section-head h2 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.section-head .hint {
+  font-size: var(--fs-caption);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  :root { --side-w: 300px; }
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .side-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-4);
+  }
+}
+
+@media (max-width: 760px) {
+  .main {
+    padding: 16px 14px calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .topbar {
+    min-height: 44px;
+    margin-bottom: 18px;
+  }
+  .tool-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--r-pill);
+    border-color: transparent;
+    background: transparent;
+  }
+  .topbar-tools { gap: 2px; }
+  .tool-btn svg { width: 16px; height: 16px; }
+}
+
+/* Телефон и планшет: вторая колонка уезжает в выезжающую панель (.sheet в gate.css). */
+@media (max-width: 760px) {
+  .side-col { display: flex; }
+}

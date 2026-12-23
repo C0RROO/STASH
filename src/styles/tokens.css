@@ -1,0 +1,142 @@
+/* Дизайн-токены. Все цвета, отступы, радиусы и анимации описаны переменными,
+   чтобы тему можно было менять в одном месте. Палитра — графит из stash.html. */
+
+:root {
+  /* Поверхности */
+  --bg: #101113;
+  --bg-deep: #0c0d0f;
+  --surface-1: #17191c;
+  --surface-2: #1d2024;
+  --surface-3: #24272c;
+  --surface-4: #2d3137;
+  --glass: rgba(24, 26, 29, 0.88);
+  --glass-strong: rgba(20, 22, 25, 0.94);
+  --nav-hover: #292c31;
+  --nav-active: #303338;
+  --nav-active-text: #f5f5f5;
+
+  /* Линии */
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --line-accent: rgba(158, 184, 166, 0.28);
+
+  /* Текст */
+  --text: #f0f1f2;
+  --text-soft: #b8bbc1;
+  --muted: #858990;
+  --faint: #5f646b;
+
+  /* Смысловые цвета — приглушённые */
+  --accent: #9eb8a6;
+  --accent-soft: rgba(158, 184, 166, 0.1);
+  --accent-line: rgba(158, 184, 166, 0.28);
+  --income: #9eb8a6;
+  --income-soft: rgba(158, 184, 166, 0.1);
+  --expense: #d18181;
+  --expense-soft: rgba(209, 129, 129, 0.1);
+  --bills: #c9ae78;
+  --bills-soft: rgba(201, 174, 120, 0.1);
+  --savings: #9aa9c9;
+  --savings-soft: rgba(154, 169, 201, 0.1);
+  --info: #8fa8c4;
+  --danger: #d18181;
+
+  /* Типографика */
+  --font: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+  --fs-eyebrow: 10px;
+  --fs-caption: 11px;
+  --fs-small: 12px;
+  --fs-body: 13px;
+  --fs-body-lg: 15px;
+  --fs-title: 18px;
+  --fs-h2: 22px;
+  --fs-h1: 30px;
+  --fs-display: clamp(44px, 6vw, 72px);
+  --tracking-wide: 0.14em;
+  --tracking-tight: -0.03em;
+
+  /* Геометрия */
+  --r-xs: 8px;
+  --r-sm: 11px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-2xl: 32px;
+  --r-pill: 999px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-9: 56px;
+  --page-max: 1240px;
+  --side-w: 348px;
+
+  /* Тени */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 12px 32px -14px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 24px 70px -24px rgba(0, 0, 0, 0.85);
+  --glow-accent: 0 10px 34px -16px rgba(0, 0, 0, 0.7);
+  --glow-savings: 0 12px 44px -20px rgba(154, 169, 201, 0.35);
+
+  /* Движение */
+  --ease-out: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-spring: cubic-bezier(0.34, 1.42, 0.48, 1);
+  --dur-fast: 0.16s;
+  --dur-mid: 0.3s;
+  --dur-slow: 0.35s;
+
+  /* Градиенты */
+  --grad-accent: linear-gradient(135deg, #e4e6e9, #c9ced4);
+  --btn-primary-text: #17191c;
+  --grad-progress: linear-gradient(90deg, #86a08e, #a6c0ae);
+  --grad-surface: linear-gradient(160deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 60%);
+  --grad-hero: linear-gradient(135deg, #1c1e22, #17191c 70%);
+  --grad-savings: linear-gradient(135deg, #b3bfda, #8795b6);
+  --grad-bills: linear-gradient(135deg, #dcc79d, #b99a62);
+  --grad-expense: linear-gradient(135deg, #e0a0a0, #c06f6f);
+}
+
+[data-theme="light"] {
+  --bg: #f2f2ef;
+  --bg-deep: #e9e9e5;
+  --surface-1: #ffffff;
+  --surface-2: #f7f7f4;
+  --surface-3: #eeeeea;
+  --surface-4: #e3e3de;
+  --glass: rgba(255, 255, 255, 0.86);
+  --glass-strong: rgba(255, 255, 255, 0.94);
+  --nav-hover: rgba(20, 22, 25, 0.06);
+  --nav-active: #2a2d31;
+  --nav-active-text: #f5f5f5;
+  --line: rgba(20, 22, 25, 0.08);
+  --line-strong: rgba(20, 22, 25, 0.15);
+  --line-accent: rgba(79, 122, 99, 0.28);
+  --text: #17191c;
+  --text-soft: #3c4046;
+  --muted: #6c7077;
+  --faint: #9a9ea4;
+  --accent: #4f7a63;
+  --accent-soft: rgba(79, 122, 99, 0.1);
+  --accent-line: rgba(79, 122, 99, 0.28);
+  --income: #3f7a5f;
+  --income-soft: rgba(63, 122, 95, 0.1);
+  --expense: #a85252;
+  --expense-soft: rgba(168, 82, 82, 0.1);
+  --bills: #8a6c2e;
+  --bills-soft: rgba(138, 108, 46, 0.1);
+  --savings: #4c5d8c;
+  --savings-soft: rgba(76, 93, 140, 0.1);
+  --info: #4a6a8f;
+  --danger: #a85252;
+  --grad-accent: linear-gradient(135deg, #2b2f35, #17191c);
+  --btn-primary-text: #f3f4f5;
+  --grad-progress: linear-gradient(90deg, #4f7a63, #6f9884);
+  --grad-hero: linear-gradient(135deg, #ffffff, #f1f2ef 70%);
+  --shadow-md: 0 12px 32px -18px rgba(20, 22, 25, 0.25);
+  --shadow-lg: 0 30px 80px -40px rgba(20, 22, 25, 0.3);
+}
