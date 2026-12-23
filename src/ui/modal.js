@@ -65,6 +65,7 @@ export function close() {
   document.body.classList.remove('modal-open');
   const cb = onClose;
   onClose = null;
+  document.dispatchEvent(new CustomEvent('stash:modal-close'));
   if (typeof cb === 'function') cb();
   if (lastFocus && typeof lastFocus.focus === 'function') {
     try { lastFocus.focus({ preventScroll: true }); } catch { /* ignore */ }

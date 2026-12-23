@@ -11,7 +11,26 @@ npm run dev      # локальная разработка (http://localhost:517
 npm run build    # сборка одного файла dist/index.html
 ```
 
-Готовая сборка — `dist/index.html` (JS, CSS и логотип встроены внутрь). Исходный `stash.html` оставлен без изменений.
+Готовая сборка — `dist/index.html` (JS, CSS и логотип встроены внутрь) и файлы PWA рядом с ним:
+`dist/manifest.webmanifest`, `dist/sw.js`, `dist/icons/`, `dist/favicon.ico`. Исходный `stash.html` оставлен без изменений.
+
+### Установка на рабочий экран телефона (PWA)
+
+Приложение можно добавить на домашний экран и запускать как отдельное приложение без адресной строки браузера.
+Для установки сайт должен открываться по **https** (на `file://` и `http://` без сертификата браузеры установку не предлагают).
+
+- **Android (Chrome, Edge, Samsung Internet):** открой сайт → меню браузера → «Установить приложение»
+  (или «Добавить на главный экран»). В самом STASH: Настройки → «Приложение» → «Установить на телефон».
+- **iPhone / iPad (Safari):** «Поделиться» → «На экран „Домой“» → «Добавить».
+
+Что добавлено:
+
+- `public/manifest.webmanifest` — имя, иконки, `display: standalone`, тема и цвета запуска.
+- `public/icons/` — иконки 192/512 (any), 512 maskable, `apple-touch-icon` 180×180, favicon.
+- `public/sw.js` — service worker: кэширует оболочку приложения (сеть в приоритете, кэш — запасной вариант при плохой связи);
+  запросы к Firebase не перехватывает.
+- `src/pwa.js` — регистрация service worker и подсказка по установке в настройках (Настройки → «Приложение»).
+- `index.html` — `manifest`, `apple-touch-icon`, `apple-mobile-web-app-*`, `viewport-fit=cover`; в `vercel.json` — заголовки для `sw.js` и манифеста.
 
 ### Firebase: вход через Google и облако
 

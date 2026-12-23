@@ -212,7 +212,7 @@
 
 @media (max-width: 760px) {
   .main {
-    padding: 16px 14px calc(104px + env(safe-area-inset-bottom, 0px));
+    padding: calc(16px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(104px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   }
   .topbar {
     min-height: 44px;

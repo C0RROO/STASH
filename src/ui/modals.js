@@ -16,6 +16,7 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, category } from './catalog.js';
 import { toast } from './toast.js';
 import { playSound } from './sound.js';
 import { confetti, floatText, prefersReducedMotion } from './effects.js';
+import { canPromptInstall, promptInstall, installHint, isStandalone, onInstallChange } from '../pwa.js';
 
 let pendingIncome = null;
 let confirmAction = null;
@@ -844,6 +845,12 @@ export function openSettings() {
           <input type="file" id="importFile" accept="application/json,.json" hidden>
         </div>
         <button class="btn danger block" type="button" id="resetBtn">Сбросить все данные</button>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">${icon('smartphone', { size: 13 })} Приложение</div>
+        <p class="muted" id="installHint">${esc(installHint())}</p>
+        <button class="btn primary block" type="button" id="installBtn" ${canPromptInstall() ? '' : 'hidden'}>${icon('download', { size: 15 })} Установить на телефон</button>
       </div>`,
   });
 
@@ -924,6 +931,22 @@ export function openSettings() {
     // Выход обрабатывает app.js: он же гасит сессию и возвращает экран входа.
     document.dispatchEvent(new CustomEvent('stash:signout'));
   });
+
+  const installBtn = document.getElementById('installBtn');
+  const installHintEl = document.getElementById('installHint');
+  const paintInstall = () => {
+    if (installBtn) installBtn.hidden = !canPromptInstall() || isStandalone();
+    if (installHintEl) installHintEl.textContent = installHint();
+  };
+  const offInstall = onInstallChange(paintInstall);
+  installBtn?.addEventListener('click', async () => {
+    const res = await promptInstall();
+    paintInstall();
+    if (res === 'accepted') { playSound('success'); toast('STASH добавлен на рабочий экран'); }
+    else if (res === 'dismissed') toast('Установку можно повторить позже');
+  });
+  // Подписка на beforeinstallprompt живёт только пока открыто окно настроек.
+  document.addEventListener('stash:modal-close', () => offInstall(), { once: true });
 
   document.getElementById('resetBtn')?.addEventListener('click', () => {
     confirmDialog({

@@ -115,6 +115,8 @@ function applySettings(S) {
   setEffectsEnabled(st.effects !== false);
   const theme = st.theme === 'light' ? 'light' : 'dark';
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#f2f2ef' : '#0a0b0d');
   const soundBtn = document.getElementById('topSound');
   if (soundBtn) {
     soundBtn.innerHTML = icon(st.sound !== false ? 'volume-2' : 'volume-x', { size: 17 });

@@ -14,7 +14,7 @@ html.app-locked .nav {
   z-index: 300;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
   overflow-y: auto;
   background: var(--bg);
   transition: opacity 0.5s var(--ease-out), visibility 0.5s;
