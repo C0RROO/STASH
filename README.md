@@ -34,8 +34,9 @@ npm run build    # сборка одного файла dist/index.html
 
 ### Firebase: вход через Google и облако
 
-Бюджет хранится в Firestore (`users/{uid}`), вход — через Google. В браузере данные не сохраняются
-(ни `localStorage`, ни `sessionStorage`): сессия входа живёт до закрытия вкладки.
+Бюджет хранится в Firestore (`users/{uid}`), вход — через Google. Согласие на вход (сессия)
+сохраняется на устройстве через Firebase Auth (`browserLocalPersistence`), поэтому после
+перезапуска сайта или приложения вход не нужен.
 
 Конфигурация проекта лежит в `src/cloud/firebase-config.js`. Чтобы всё заработало,
 в [консоли Firebase](https://console.firebase.google.com/project/stash-4b4ea):

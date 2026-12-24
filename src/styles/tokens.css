@@ -1,49 +1,57 @@
 /* Дизайн-токены. Все цвета, отступы, радиусы и анимации описаны переменными,
-   чтобы тему можно было менять в одном месте. Палитра — графит из stash.html. */
+   чтобы тему можно было менять в одном месте. Палитра — «графит»: почти
+   монохромная холодная сталь (dark) и чистый светлый лист (light). */
 
 :root {
-  /* Поверхности */
-  --bg: #101113;
-  --bg-deep: #0c0d0f;
-  --surface-1: #17191c;
-  --surface-2: #1d2024;
-  --surface-3: #24272c;
-  --surface-4: #2d3137;
-  --glass: rgba(24, 26, 29, 0.88);
-  --glass-strong: rgba(20, 22, 25, 0.94);
-  --nav-hover: #292c31;
-  --nav-active: #303338;
-  --nav-active-text: #f5f5f5;
+  /* Поверхности — тёмный графит */
+  --bg: #0b0c0e;
+  --bg-deep: #070809;
+  --surface-1: #131417;
+  --surface-2: #191a1e;
+  --surface-3: #202227;
+  --surface-4: #292b31;
+  --glass: rgba(14, 15, 18, 0.44);
+  --glass-strong: rgba(10, 11, 13, 0.94);
+  --atmosphere:
+    radial-gradient(120% 80% at 50% -18%, rgba(255, 255, 255, 0.075), transparent 58%),
+    linear-gradient(180deg, var(--bg-deep), var(--bg) 55%, var(--bg-deep));
+  --nav-hover: #1b1d21;
+  --nav-active: #2a2c32;
+  --nav-active-text: #f7f7f8;
 
   /* Линии */
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.14);
-  --line-accent: rgba(158, 184, 166, 0.28);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.055);
+  --line-accent: rgba(255, 255, 255, 0.28);
 
   /* Текст */
-  --text: #f0f1f2;
-  --text-soft: #b8bbc1;
-  --muted: #858990;
-  --faint: #5f646b;
+  --text: #f2f2f4;
+  --text-soft: #c4c5cb;
+  --muted: #8b8c94;
+  --faint: #63646c;
 
-  /* Смысловые цвета — приглушённые */
-  --accent: #9eb8a6;
-  --accent-soft: rgba(158, 184, 166, 0.1);
-  --accent-line: rgba(158, 184, 166, 0.28);
-  --income: #9eb8a6;
-  --income-soft: rgba(158, 184, 166, 0.1);
-  --expense: #d18181;
-  --expense-soft: rgba(209, 129, 129, 0.1);
-  --bills: #c9ae78;
-  --bills-soft: rgba(201, 174, 120, 0.1);
-  --savings: #9aa9c9;
-  --savings-soft: rgba(154, 169, 201, 0.1);
-  --info: #8fa8c4;
-  --danger: #d18181;
+  /* Акцент — светлый графит, без цветного оттенка */
+  --accent: #e6e6ea;
+  --accent-contrast: #111214;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+  --accent-line: rgba(255, 255, 255, 0.28);
+
+  /* Смысловые цвета — приглушённые, близкие к монохрому */
+  --income: #cfd1d6;
+  --income-soft: rgba(207, 209, 214, 0.12);
+  --expense: #de9a95;
+  --expense-soft: rgba(222, 154, 149, 0.12);
+  --bills: #d6ba82;
+  --bills-soft: rgba(214, 186, 130, 0.12);
+  --savings: #a3b8cc;
+  --savings-soft: rgba(163, 184, 202, 0.12);
+  --info: #a3b8cc;
+  --danger: #de9a95;
 
   /* Типографика */
-  --font: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+  --font-display: "Unbounded", "Onest", -apple-system, system-ui, sans-serif;
+  --font: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", monospace;
   --fs-eyebrow: 10px;
   --fs-caption: 11px;
   --fs-small: 12px;
@@ -80,8 +88,8 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-md: 0 12px 32px -14px rgba(0, 0, 0, 0.65);
   --shadow-lg: 0 24px 70px -24px rgba(0, 0, 0, 0.85);
-  --glow-accent: 0 10px 34px -16px rgba(0, 0, 0, 0.7);
-  --glow-savings: 0 12px 44px -20px rgba(154, 169, 201, 0.35);
+  --glow-accent: 0 10px 34px -16px rgba(255, 255, 255, 0.14);
+  --glow-savings: 0 12px 44px -20px rgba(163, 184, 202, 0.24);
 
   /* Движение */
   --ease-out: cubic-bezier(0.22, 0.8, 0.24, 1);
@@ -90,53 +98,110 @@
   --dur-mid: 0.3s;
   --dur-slow: 0.35s;
 
-  /* Градиенты */
-  --grad-accent: linear-gradient(135deg, #e4e6e9, #c9ced4);
-  --btn-primary-text: #17191c;
-  --grad-progress: linear-gradient(90deg, #86a08e, #a6c0ae);
-  --grad-surface: linear-gradient(160deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 60%);
-  --grad-hero: linear-gradient(135deg, #1c1e22, #17191c 70%);
-  --grad-savings: linear-gradient(135deg, #b3bfda, #8795b6);
-  --grad-bills: linear-gradient(135deg, #dcc79d, #b99a62);
-  --grad-expense: linear-gradient(135deg, #e0a0a0, #c06f6f);
+  /* Акценты и заливки */
+  --btn-primary: #e8e8ec;
+  --btn-primary-text: #111214;
+
+  /* Витрина «карточек» на главном: графитовая шкала от серебра до чёрного */
+  --deck-card: #1c1d21;
+  --deck-card-2: #16171a;
+  --deck-back-1: #2b2c32;
+  --deck-back-2: #202125;
+  --deck-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.85);
+  --tint-red: #44464e;
+  --tint-ink: #1e1f23;
+  --tint-green: #63656e;
+  --tint-blue: #5a5c64;
+  --tint-gold: #d5d5da;
+  --tint-ink-soft: #9a9ca4;
+  --on-tint: #ffffff;
+  --on-gold: #17181b;
+  --glow-today: #34d399;
+  --glow-week: #60a5fa;
+  --glow-save: #fb7185;
+  --glow-reserve: #0b0c0f;
+  --accent-today: #6ee7b7;
+  --accent-week: #93c5fd;
+  --accent-save: #fda4af;
+  --accent-reserve: #cbd5e1;
+
+  /* Нейтральная шкала для плана по дням */
+  --day-tint-1: #9a9ca4;
+  --day-tint-2: #777981;
+  --day-tint-3: #b0b2b8;
+  --day-tint-4: #63656c;
+
+  /* Тост-уведомления — светлая капсула поверх любой темы */
+  --toast-bg: #e3e3e6;
+  --toast-fg: #17181b;
+  --toast-icon: #3a3b41;
+  --toast-error-bg: #f3dcdc;
+  --toast-error-fg: #4a1717;
+  --toast-error-icon: #a33a3a;
+
+  /* Схема распределения дохода (flow-card) */
+  --flow-from: #e4e4e7;
+  --flow-to: #b9b9bf;
+  --flow-ink: #17181b;
+  --flow-muted-ink: rgba(23, 24, 27, 0.62);
+  --switch-knob: #e8e8ea;
 }
 
 [data-theme="light"] {
-  --bg: #f2f2ef;
-  --bg-deep: #e9e9e5;
+  --bg: #f4f4f5;
+  --bg-deep: #ebebed;
   --surface-1: #ffffff;
-  --surface-2: #f7f7f4;
-  --surface-3: #eeeeea;
-  --surface-4: #e3e3de;
+  --surface-2: #f5f5f6;
+  --surface-3: #ececee;
+  --surface-4: #e1e1e4;
   --glass: rgba(255, 255, 255, 0.86);
-  --glass-strong: rgba(255, 255, 255, 0.94);
-  --nav-hover: rgba(20, 22, 25, 0.06);
-  --nav-active: #2a2d31;
-  --nav-active-text: #f5f5f5;
-  --line: rgba(20, 22, 25, 0.08);
-  --line-strong: rgba(20, 22, 25, 0.15);
-  --line-accent: rgba(79, 122, 99, 0.28);
-  --text: #17191c;
-  --text-soft: #3c4046;
-  --muted: #6c7077;
-  --faint: #9a9ea4;
-  --accent: #4f7a63;
-  --accent-soft: rgba(79, 122, 99, 0.1);
-  --accent-line: rgba(79, 122, 99, 0.28);
-  --income: #3f7a5f;
-  --income-soft: rgba(63, 122, 95, 0.1);
-  --expense: #a85252;
-  --expense-soft: rgba(168, 82, 82, 0.1);
-  --bills: #8a6c2e;
-  --bills-soft: rgba(138, 108, 46, 0.1);
-  --savings: #4c5d8c;
-  --savings-soft: rgba(76, 93, 140, 0.1);
-  --info: #4a6a8f;
-  --danger: #a85252;
-  --grad-accent: linear-gradient(135deg, #2b2f35, #17191c);
-  --btn-primary-text: #f3f4f5;
-  --grad-progress: linear-gradient(90deg, #4f7a63, #6f9884);
-  --grad-hero: linear-gradient(135deg, #ffffff, #f1f2ef 70%);
-  --shadow-md: 0 12px 32px -18px rgba(20, 22, 25, 0.25);
-  --shadow-lg: 0 30px 80px -40px rgba(20, 22, 25, 0.3);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --atmosphere:
+    radial-gradient(120% 80% at 50% -18%, rgba(0, 0, 0, 0.05), transparent 58%),
+    linear-gradient(180deg, var(--bg-deep), var(--bg) 55%, var(--bg-deep));
+  --nav-hover: rgba(17, 18, 20, 0.06);
+  --nav-active: #1c1d21;
+  --nav-active-text: #ffffff;
+  --line: rgba(17, 18, 20, 0.09);
+  --line-strong: rgba(17, 18, 20, 0.16);
+  --line-accent: rgba(17, 18, 20, 0.28);
+  --text: #17181b;
+  --text-soft: #3f4146;
+  --muted: #6c6e75;
+  --faint: #9a9ca3;
+  --accent: #1b1c20;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(27, 28, 32, 0.08);
+  --accent-line: rgba(27, 28, 32, 0.28);
+  --income: #2e3138;
+  --income-soft: rgba(46, 49, 56, 0.09);
+  --expense: #9a4a45;
+  --expense-soft: rgba(154, 74, 69, 0.1);
+  --bills: #7c6535;
+  --bills-soft: rgba(124, 101, 53, 0.11);
+  --savings: #4b5a6b;
+  --savings-soft: rgba(75, 90, 107, 0.1);
+  --info: #4b5a6b;
+  --danger: #9a4a45;
+  --btn-primary: #1b1c20;
+  --btn-primary-text: #ffffff;
+  --shadow-md: 0 12px 32px -20px rgba(20, 21, 24, 0.25);
+  --shadow-lg: 0 30px 80px -36px rgba(20, 21, 24, 0.3);
+  --deck-card: #ffffff;
+  --deck-card-2: #f5f5f6;
+  --deck-back-1: #d4d4d8;
+  --deck-back-2: #e6e6e9;
+  --deck-shadow: 0 20px 42px -24px rgba(20, 21, 24, 0.4);
+  --tint-ink-soft: #6e7078;
+  --day-tint-1: #6e7078;
+  --day-tint-2: #4f5158;
+  --day-tint-3: #8a8c94;
+  --day-tint-4: #3b3d43;
+  --flow-from: #2f3036;
+  --flow-to: #17181b;
+  --flow-ink: #f3f3f5;
+  --flow-muted-ink: rgba(243, 243, 245, 0.62);
+  --toast-error-bg: #f3dcdc;
+  --toast-error-fg: #4a1717;
+  --toast-error-icon: #a33a3a;
 }

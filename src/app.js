@@ -5,8 +5,8 @@ import { icon } from './ui/icons.js';
 import { toast } from './ui/toast.js';
 import { playSound, setSoundEnabled } from './ui/sound.js';
 import { setEffectsEnabled, prefersReducedMotion } from './ui/effects.js';
-import { renderHome } from './views/home.js';
-import { renderHistory, shiftMonth, setChartMode, setHistoryFilter, bindChartTooltip } from './views/history.js';
+import { renderHome, bindDeck } from './views/home.js';
+import { renderHistory, shiftMonth, resetMonth, setChartMode, setHistoryFilter, bindChartTooltip } from './views/history.js';
 import { renderPlan } from './views/plan.js';
 import {
   openOnboarding, onboardingNext, onboardingBack, onboardingSkip, onboardingFinish, onboardingStep, closeOnboarding,
@@ -19,7 +19,6 @@ import {
   gateHTML, splashHTML, setGateStage, setGateError, setGateFatal, setGateBusy, hideGate, lockApp, showSplash,
 } from './views/gate.js';
 import { getBackend, authErrorMessage } from './cloud/backend.js';
-import logoUrl from './assets/logo.png';
 
 const VIEWS = ['home', 'history', 'plan'];
 
@@ -36,6 +35,8 @@ let root = null;
 let backend = null;
 let account = null;
 let authGeneration = 0;
+let activeUid = null;   // какой uid уже загружается/загружен — защита от двойного onAuth
+let freshSignIn = false; // показать приветствие только после явного входа, не при перезагрузке
 const dirty = new Set(VIEWS);
 
 function currentHashView() {
@@ -44,9 +45,10 @@ function currentHashView() {
 }
 
 function navHTML() {
+  const item = n => `<button type="button" class="nav-item" data-action="nav" data-view="${n.view}" aria-label="${n.label}" title="${n.label}">${icon(n.icon, { size: 20 })}</button>`;
   return `<nav class="nav" aria-label="Навигация">
-    ${NAV.map(n => `<button type="button" class="nav-item" data-action="nav" data-view="${n.view}" aria-label="${n.label}" title="${n.label}">${icon(n.icon, { size: 18 })}<span>${n.label}</span></button>`).join('')}
-    <button type="button" class="nav-item nav-settings" data-action="open-settings" aria-label="Настройки" title="Настройки">${icon('settings', { size: 18 })}<span>Настройки</span></button>
+    ${NAV.map(item).join('')}
+    <button type="button" class="nav-item nav-profile" data-action="open-settings" aria-label="Профиль" title="Профиль">${icon('circle-user', { size: 20 })}</button>
   </nav>`;
 }
 
@@ -63,16 +65,53 @@ function syncIcon(state) {
   return icon('check', { size: 16 });
 }
 
+const MENU_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>`;
+
+function profileName() {
+  return (account && (account.name || account.displayName || account.email)) || 'Аккаунт';
+}
+
+function profileLabel() {
+  const raw = String(profileName()).trim();
+  return raw.includes('@') ? raw.split('@')[0] : raw;
+}
+
+function profileInitials() {
+  const parts = profileLabel().split(/[\s._-]+/).filter(Boolean);
+  if (!parts.length) return 'ST';
+  return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+}
+
+function paintProfile() {
+  const ava = document.getElementById('topAva');
+  const name = document.getElementById('topName');
+  if (name) name.textContent = profileLabel();
+  if (!ava) return;
+  const photo = account && account.photoURL;
+  if (photo) {
+    ava.classList.add('has-photo');
+    ava.innerHTML = `<img src="${photo}" alt="" referrerpolicy="no-referrer" />`;
+  } else {
+    ava.classList.remove('has-photo');
+    ava.textContent = profileInitials();
+  }
+}
+
 function topbarHTML() {
   return `<header class="topbar">
-    <button type="button" class="brand" data-action="nav" data-view="home" aria-label="STASH — на главную">
-      <img class="brand-mark" src="${logoUrl}" alt="" width="30" height="30"><span class="brand-text">ST<span>A</span>SH</span>
-    </button>
+    <div class="topbar-left">
+      <button type="button" class="topbar-brand" data-action="nav" data-view="home" aria-label="STASH — на главную">ST<span>A</span>SH</button>
+    </div>
+    <div class="topbar-id">
+      <span class="topbar-ava" id="topAva" aria-hidden="true">ST</span>
+      <span class="topbar-name" id="topName">Аккаунт</span>
+    </div>
     <div class="topbar-tools">
-      <button type="button" class="tool-btn sheet-btn" data-action="open-sheet" id="sheetBtn" aria-label="Дополнительно" title="Дополнительно">${icon('layers', { size: 17 })}</button>
       <button type="button" class="tool-btn sync-btn" data-action="sync-now" id="syncBtn" aria-label="Облако" title="Облако">${icon('check', { size: 16 })}</button>
       <button type="button" class="tool-btn" data-action="toggle-sound" id="topSound" aria-label="Звуки" title="Звуки вкл/выкл">${icon('volume-2', { size: 17 })}</button>
       <button type="button" class="tool-btn" data-action="toggle-theme" id="topTheme" aria-label="Сменить тему" title="Светлая / тёмная тема">${icon('sun', { size: 17 })}</button>
+      <button type="button" class="tool-btn gear-btn" data-action="open-settings" aria-label="Настройки" title="Настройки">${icon('settings', { size: 17 })}</button>
+      <button type="button" class="tool-btn sheet-btn" data-action="open-sheet" id="sheetBtn" aria-label="Дополнительно" title="Дополнительно">${MENU_ICON}</button>
     </div>
   </header>`;
 }
@@ -91,6 +130,33 @@ function sheetHTML() {
   </div>`;
 }
 
+function quickSheetHTML() {
+  const items = [
+    { action: 'open-expense', icon: 'arrow-down-left', tone: 'expense', title: 'Расход', hint: 'Покупка или трата' },
+    { action: 'open-income', icon: 'wallet', tone: 'income', title: 'Доход', hint: 'Зарплата и поступления' },
+    { action: 'open-payment', icon: 'repeat', tone: 'bills', title: 'Платёж', hint: 'Регулярный платёж' },
+    { action: 'open-save', icon: 'piggy-bank', tone: 'savings', title: 'В накопления', hint: 'Пополнить цель' },
+  ];
+  return `<div class="sheet-wrap" id="quickSheet" aria-hidden="true">
+    <div class="sheet-scrim" data-action="close-quick"></div>
+    <div class="sheet quick-sheet" role="dialog" aria-modal="true" aria-label="Добавить операцию" tabindex="-1">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <b>Добавить</b>
+        <button type="button" class="icon-btn" data-action="close-quick" aria-label="Закрыть">${icon('x', { size: 18 })}</button>
+      </div>
+      <div class="sheet-body">
+        <div class="quick-actions">
+          ${items.map(it => `<button type="button" class="quick-action tone-${it.tone}" data-action="${it.action}">
+            <span class="quick-icon">${icon(it.icon, { size: 17 })}</span>
+            <span class="quick-action-text"><b>${it.title}</b><small>${it.hint}</small></span>
+          </button>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
 function mount() {
   const app = document.getElementById('app');
   if (!app) return;
@@ -103,6 +169,7 @@ function mount() {
     </div>
     ${navHTML()}
     ${sheetHTML()}
+    ${quickSheetHTML()}
     ${splashHTML()}
     <div class="onboarding" id="onboarding" aria-hidden="true"><div class="onboard" role="dialog" aria-modal="true"></div></div>
     ${gateHTML()}`;
@@ -116,7 +183,7 @@ function applySettings(S) {
   const theme = st.theme === 'light' ? 'light' : 'dark';
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#f2f2ef' : '#0a0b0d');
+  if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#f4f4f5' : '#0b0c0e');
   const soundBtn = document.getElementById('topSound');
   if (soundBtn) {
     soundBtn.innerHTML = icon(st.sound !== false ? 'volume-2' : 'volume-x', { size: 17 });
@@ -184,6 +251,7 @@ function syncSheet() {
 function openSheet() {
   const wrap = document.getElementById('sideSheet');
   if (!wrap || !document.getElementById('sheetBody')?.childElementCount) return;
+  closeQuick();
   wrap.classList.add('open');
   wrap.setAttribute('aria-hidden', 'false');
   document.body.classList.add('sheet-open');
@@ -197,6 +265,28 @@ function closeSheet() {
   wrap.classList.remove('open');
   wrap.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('sheet-open');
+}
+
+// «+» в нижней навигации открывает короткую шторку выбора действия.
+function openQuick() {
+  const wrap = document.getElementById('quickSheet');
+  if (!wrap) return;
+  if (document.getElementById('sideSheet')?.classList.contains('open')) closeSheet();
+  wrap.classList.add('open');
+  wrap.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open');
+  playSound('open');
+  wrap.querySelector('.sheet')?.focus?.();
+}
+
+function closeQuick() {
+  const wrap = document.getElementById('quickSheet');
+  if (!wrap || !wrap.classList.contains('open')) return;
+  wrap.classList.remove('open');
+  wrap.setAttribute('aria-hidden', 'true');
+  if (!document.getElementById('sideSheet')?.classList.contains('open')) {
+    document.body.classList.remove('sheet-open');
+  }
 }
 
 function renderView(view) {
@@ -216,6 +306,22 @@ function renderView(view) {
   el.innerHTML = html;
   if (view === 'history') bindChartTooltip(el);
   syncSheet();
+  if (view === 'home') {
+    centerTodayStrip(el);
+    bindDeck(el);
+  }
+}
+
+// На телефоне карусель дней стартует с сегодняшнего дня, а не с начала недели.
+function centerTodayStrip(el) {
+  if (!isMobileSide()) return;
+  const strip = el.querySelector('.day-deck');
+  const today = strip?.querySelector('.dayc.today');
+  if (!strip || !today) return;
+  const sr = strip.getBoundingClientRect();
+  const cr = today.getBoundingClientRect();
+  const target = strip.scrollLeft + (cr.left - sr.left) - (strip.clientWidth - cr.width) / 2;
+  strip.scrollLeft = Math.max(0, target);
 }
 
 function showView(view, { scroll = true, updateHash = true } = {}) {
@@ -280,13 +386,16 @@ function afterAction(fn) {
 
 const actions = {
   nav: el => { playSound('click'); showView(el.dataset.view); },
-  'open-settings': () => { playSound('open'); openSettings(); },
-  'open-income': () => { playSound('open'); openIncome(); },
-  'open-expense': () => { playSound('open'); openExpense(); },
-  'open-daily': () => { playSound('open'); openDaily(); },
-  'open-payment': () => { playSound('open'); openPayment(); },
-  'open-goal': () => { playSound('open'); openGoal(); },
-  'open-save': () => { playSound('open'); openSave(); },
+  'open-quick': () => openQuick(),
+  'close-quick': () => closeQuick(),
+  'open-settings': () => { closeQuick(); playSound('open'); openSettings(); },
+  'sign-out': () => signOut(),
+  'open-income': () => { closeQuick(); playSound('open'); openIncome(); },
+  'open-expense': () => { closeQuick(); playSound('open'); openExpense(); },
+  'open-daily': () => { closeQuick(); playSound('open'); openDaily(); },
+  'open-payment': () => { closeQuick(); playSound('open'); openPayment(); },
+  'open-goal': () => { closeQuick(); playSound('open'); openGoal(); },
+  'open-save': () => { closeQuick(); playSound('open'); openSave(); },
   'open-sheet': () => openSheet(),
   'close-sheet': () => closeSheet(),
   'sync-now': () => {
@@ -310,6 +419,7 @@ const actions = {
   'delete-tx': el => confirmDeleteTx(el.dataset.id),
   'month-prev': () => { playSound('tap'); shiftMonth(-1); renderView('history'); },
   'month-next': () => { playSound('tap'); shiftMonth(1); renderView('history'); },
+  'month-current': () => { playSound('tap'); resetMonth(); renderView('history'); },
   'chart-mode': el => { playSound('tap'); setChartMode(el.dataset.mode); renderView('history'); },
   'history-filter': el => { playSound('tap'); setHistoryFilter(el.dataset.filter); renderView('history'); },
   'set-mode': el => {
@@ -360,6 +470,8 @@ function bindEvents() {
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+      const quick = document.getElementById('quickSheet');
+      if (quick && quick.classList.contains('open')) { closeQuick(); return; }
       const sheet = document.getElementById('sideSheet');
       if (sheet && sheet.classList.contains('open')) { closeSheet(); return; }
     }
@@ -384,6 +496,7 @@ function bindEvents() {
 
 async function signIn() {
   if (!backend) return;
+  freshSignIn = true;
   setGateBusy(true);
   setGateError('');
   playSound('open');
@@ -394,6 +507,7 @@ async function signIn() {
     // В режиме редиректа вкладка уходит на страницу Google — снимаем «занято» через паузу.
     else setTimeout(() => setGateBusy(false), 4000);
   } catch (err) {
+    freshSignIn = false;
     setGateError(authErrorMessage(err));
     setGateBusy(false);
     playSound('error');
@@ -418,9 +532,12 @@ async function signOut() {
 function stopSession() {
   authGeneration += 1;
   account = null;
+  activeUid = null;
+  freshSignIn = false;
   bindCloud(null);
   adopt(null);
   paintSync('idle');
+  paintProfile();
 }
 
 async function onAuth(user) {
@@ -431,8 +548,15 @@ async function onAuth(user) {
     setGateBusy(false);
     return;
   }
+  // Firebase может сообщить об одном входе дважды (watch + результат signInWithPopup).
+  // Второй вызов ничего не делает, чтобы не было двойной загрузки и мигания.
+  if (activeUid === user.uid) return;
+  activeUid = user.uid;
+  const greet = freshSignIn;
+  freshSignIn = false;
   const gen = ++authGeneration;
   account = user;
+  paintProfile();
   setGateBusy(false);
   setGateError('');
   setGateStage('loading');
@@ -445,6 +569,7 @@ async function onAuth(user) {
   } catch (err) {
     if (gen !== authGeneration) return;
     console.error(err);
+    activeUid = null;
     setGateFatal('Не удалось прочитать бюджет из облака. Проверь интернет и правило доступа к Firestore.');
     return;
   }
@@ -459,11 +584,10 @@ async function onAuth(user) {
   const S = getState();
   applySettings(S);
   refresh();
-  hideGate();
   lockApp(false);
-  setGateStage('done');
+  hideGate();
   paintSync('idle');
-  showSplash(user);
+  if (greet) showSplash(user);
 
   if (!S.initialized) {
     setTimeout(() => { if (authGeneration === gen) openOnboarding(); }, 900);
@@ -491,7 +615,7 @@ export async function startApp() {
   }
 
   try {
-    await backend.ready();
+    if (await backend.ready()) freshSignIn = true;
   } catch (err) {
     console.error(err);
   }

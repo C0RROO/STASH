@@ -1,4 +1,5 @@
-/* Экран входа, приветствие после входа и выезжающая панель для второй колонки. */
+/* Экран входа, загрузки, приветствие после входа и выезжающая панель.
+   Всё оформлено в текущей «графитовой» стилистике: монохром, стекло, тонкие линии. */
 
 /* Приложение скрыто, пока пользователь не вошёл: ничего не мигает и не показывается. */
 html.app-locked body { overflow: hidden; }
@@ -12,11 +13,16 @@ html.app-locked .nav {
   position: fixed;
   inset: 0;
   z-index: 300;
-  display: grid;
-  place-items: center;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
   overflow-y: auto;
-  background: var(--bg);
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bg);
+  background-image: var(--atmosphere);
+  background-attachment: fixed;
   transition: opacity 0.5s var(--ease-out), visibility 0.5s;
 }
 .gate.gone {
@@ -25,173 +31,385 @@ html.app-locked .nav {
   pointer-events: none;
 }
 .gate.leave { opacity: 0; }
+
+/* Атмосфера: спокойные монохромные пятна света, тонкая сетка и мягкий луч. */
 .gate-bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.gate-glow {
+.gate-aurora {
   position: absolute;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.36;
+  filter: blur(86px);
+  will-change: transform;
 }
-.gate-glow.g1 {
-  width: 520px;
-  height: 520px;
-  top: -180px;
-  left: 50%;
-  margin-left: -260px;
-  background: radial-gradient(circle, rgba(158, 184, 166, 0.55), transparent 70%);
-  animation: gate-drift 16s ease-in-out infinite;
+.gate-aurora.a1 {
+  width: min(620px, 88vw);
+  height: min(620px, 88vw);
+  top: -26%;
+  left: -14%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.11), transparent 68%);
+  opacity: 0.9;
+  animation: gate-drift-a 21s ease-in-out infinite;
 }
-.gate-glow.g2 {
-  width: 420px;
-  height: 420px;
-  bottom: -160px;
-  right: -60px;
-  background: radial-gradient(circle, rgba(154, 169, 201, 0.42), transparent 70%);
-  animation: gate-drift 20s ease-in-out infinite reverse;
+.gate-aurora.a2 {
+  width: min(540px, 80vw);
+  height: min(540px, 80vw);
+  right: -18%;
+  bottom: -24%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07), transparent 68%);
+  opacity: 0.85;
+  animation: gate-drift-b 25s ease-in-out infinite;
 }
-@keyframes gate-drift {
-  50% { transform: translate3d(40px, 26px, 0) scale(1.08); }
+.gate-aurora.a3 {
+  width: min(360px, 60vw);
+  height: min(360px, 60vw);
+  top: 40%;
+  left: 56%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.045), transparent 68%);
+  opacity: 0.8;
+  animation: gate-drift-a 29s ease-in-out -8s infinite reverse;
 }
-.gate::before {
-  content: "";
+[data-theme="light"] .gate-aurora.a1 {
+  background: radial-gradient(circle, rgba(20, 22, 25, 0.075), transparent 68%);
+  opacity: 0.8;
+}
+[data-theme="light"] .gate-aurora.a2 {
+  background: radial-gradient(circle, rgba(20, 22, 25, 0.05), transparent 68%);
+  opacity: 0.75;
+}
+[data-theme="light"] .gate-aurora.a3 {
+  background: radial-gradient(circle, rgba(20, 22, 25, 0.035), transparent 68%);
+  opacity: 0.7;
+}
+@keyframes gate-drift-a {
+  50% { transform: translate3d(46px, 34px, 0) scale(1.1); }
+}
+@keyframes gate-drift-b {
+  50% { transform: translate3d(-44px, -30px, 0) scale(1.08); }
+}
+.gate-grid {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 0.6px, transparent 0.7px);
-  background-size: 22px 22px;
-  opacity: 0.35;
-  mask-image: radial-gradient(65% 55% at 50% 45%, #000, transparent 82%);
-  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(72% 62% at 50% 38%, #000, transparent 86%);
+  -webkit-mask-image: radial-gradient(72% 62% at 50% 38%, #000, transparent 86%);
 }
-[data-theme="light"] .gate::before { background-image: radial-gradient(rgba(20, 22, 25, 0.12) 0.6px, transparent 0.7px); }
+[data-theme="light"] .gate-grid {
+  background-image:
+    linear-gradient(rgba(20, 22, 25, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 22, 25, 0.045) 1px, transparent 1px);
+}
+.gate-beam {
+  position: absolute;
+  top: -20%;
+  left: 50%;
+  width: min(760px, 112vw);
+  height: min(760px, 112vw);
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.07), transparent 70%);
+  filter: blur(10px);
+  animation: gate-breathe 7s ease-in-out infinite;
+}
+[data-theme="light"] .gate-beam {
+  background: radial-gradient(closest-side, rgba(20, 22, 25, 0.05), transparent 70%);
+}
+@keyframes gate-breathe {
+  50% { opacity: 0.55; transform: translateX(-50%) scale(1.08); }
+}
 
-.gate-stage { display: none; position: relative; width: 100%; }
-.gate[data-stage="loading"] .gate-loading,
-.gate[data-stage="login"] .gate-login,
+.gate-stage {
+  display: none;
+  position: relative;
+  width: 100%;
+  margin: auto;
+}
+.gate[data-stage="loading"] .gate-loading { display: grid; justify-items: center; }
+.gate[data-stage="login"] .gate-login { display: block; }
 .gate[data-stage="fatal"] .gate-error { display: grid; justify-items: center; }
 
-.gate-loading { gap: 14px; justify-items: center; animation: fade-in 0.3s ease; }
+.gate-loading { gap: 15px; animation: fade-in 0.4s ease; }
 
-.gate-card {
-  width: min(420px, 100%);
-  margin: auto;
-  padding: 30px 26px 24px;
-  text-align: center;
-  border-radius: var(--r-2xl);
-  border: 1px solid var(--line-strong);
-  background: var(--glass-strong);
-  backdrop-filter: blur(20px) saturate(1.15);
-  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(0, 0, 0, 0.35);
-  animation: modal-pop 0.5s var(--ease-spring) both;
-}
-[data-theme="light"] .gate-card { box-shadow: var(--shadow-lg), 0 0 0 1px rgba(20, 22, 25, 0.05); }
-
+/* Логотип с вращающимся монохромным кольцом и мягким ореолом. */
 .gate-logo-wrap {
   position: relative;
-  width: 126px;
-  height: 126px;
+  width: 116px;
+  height: 116px;
   margin: 0 auto;
   display: grid;
   place-items: center;
+  isolation: isolate;
 }
 .gate-logo-wrap::before {
   content: "";
   position: absolute;
-  inset: 6%;
+  inset: -20%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(158, 184, 166, 0.28), transparent 68%);
-  filter: blur(10px);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 66%);
+  filter: blur(18px);
+  z-index: -1;
+  animation: gate-halo 5.5s ease-in-out infinite;
+}
+[data-theme="light"] .gate-logo-wrap::before {
+  background: radial-gradient(circle, rgba(20, 22, 25, 0.12), transparent 66%);
+}
+@keyframes gate-halo {
+  50% { opacity: 0.55; transform: scale(0.92); }
+}
+.gate-logo-ring {
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 20%, rgba(255, 255, 255, 0.7) 32%, transparent 48% 70%, rgba(255, 255, 255, 0.38) 84%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  animation: gate-spin 11s linear infinite;
+  opacity: 0.8;
+  pointer-events: none;
+}
+[data-theme="light"] .gate-logo-ring {
+  background: conic-gradient(from 0deg, transparent 0 20%, rgba(20, 22, 25, 0.6) 32%, transparent 48% 70%, rgba(20, 22, 25, 0.3) 84%, transparent 100%);
+}
+@keyframes gate-spin {
+  to { transform: rotate(360deg); }
 }
 .gate-logo {
   position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+  filter: grayscale(1) contrast(1.05) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
   animation: logo-bob 5.4s ease-in-out infinite;
 }
-.gate-logo-wrap.card-logo { width: 116px; height: 116px; margin-bottom: 16px; }
-.gate-logo-wrap.load-logo { margin-bottom: 16px; }
-.gate-logo-wrap.small { width: 88px; height: 88px; margin-bottom: 8px; }
+[data-theme="light"] .gate-logo { filter: grayscale(1) contrast(1.05) drop-shadow(0 16px 30px rgba(20, 22, 25, 0.2)); }
+.gate-logo-wrap.load-logo { margin-bottom: 12px; }
+.gate-logo-wrap.hero-logo { width: 96px; height: 96px; margin-bottom: 16px; }
+.gate-logo-wrap.small { width: 84px; height: 84px; margin-bottom: 10px; }
 @keyframes logo-bob {
   50% { transform: translateY(-7px); }
 }
-html.no-fx .gate-logo,
-html.no-fx .gate-glow { animation: none !important; }
 
 .gate-brand {
-  font-size: 27px;
-  font-weight: 850;
-  letter-spacing: 0.24em;
-  padding-left: 0.24em;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
   line-height: 1;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
-.gate-brand.sm { font-size: 20px; margin-bottom: 16px; }
+.gate-brand.sm { font-size: 18px; margin-bottom: 14px; }
 .gate-brand span { color: var(--faint); }
-.gate-title {
-  font-size: 20px;
-  font-weight: 760;
-  letter-spacing: -0.025em;
-  margin-bottom: 8px;
-}
-.gate-lead {
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--text-soft);
-  max-width: 330px;
-  margin: 0 auto 18px;
-}
-.gate-feats {
-  list-style: none;
-  margin: 0 0 20px;
-  padding: 0;
+
+/* Экран входа: спокойная стеклянная карточка в стиле остальных блоков сайта. */
+.gate-login { width: 100%; }
+.gate-shell {
+  width: min(700px, 100%);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  text-align: left;
+  align-items: center;
+  gap: 20px;
+  padding: clamp(26px, 4vw, 42px) clamp(18px, 4vw, 38px);
+  text-align: center;
+  border-radius: 30px;
+  border: 1px solid var(--line-strong);
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow: 0 24px 70px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: gate-in 0.65s var(--ease-out) both;
+}
+[data-theme="light"] .gate-shell {
+  box-shadow: 0 24px 60px -30px rgba(20, 22, 25, 0.3), inset 0 1px 0 #fff;
+}
+@keyframes gate-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+.gate-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: gate-rise 0.65s var(--ease-out) 0.06s both;
+}
+.gate-title {
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 760;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  margin-bottom: 14px;
+}
+.gate-title em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--text) 8%, var(--muted) 46%, var(--text) 92%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gate-shimmer 9s ease-in-out infinite;
+}
+@keyframes gate-shimmer {
+  50% { background-position: 100% 0; }
+}
+.gate-lead {
+  max-width: 480px;
+  font-size: clamp(12.5px, 1.6vw, 14px);
+  line-height: 1.62;
+  color: var(--text-soft);
+}
+
+/* Мини-визуализация недели: 7 столбиков свободных денег. */
+.gate-week {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: gate-rise 0.65s var(--ease-out) 0.12s both;
+}
+[data-theme="light"] .gate-week {
+  box-shadow: inset 0 1px 0 #fff;
+}
+.gate-week-label {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gate-week-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+}
+.gate-week-bars i {
+  width: 5px;
+  height: calc(var(--h) * 100%);
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--text) 0%, color-mix(in srgb, var(--text) 22%, transparent) 100%);
+  transform-origin: bottom;
+  animation: gate-bar 2.8s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.14s);
+}
+@keyframes gate-bar {
+  from { transform: scaleY(0.62); opacity: 0.55; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+.gate-feats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  animation: gate-rise 0.65s var(--ease-out) 0.18s both;
+}
+@keyframes gate-rise {
+  from { opacity: 0; transform: translateY(14px); }
 }
 .gate-feats li {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 8px 11px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.022);
-  font-size: 11.5px;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--glass) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  text-align: left;
+  font-size: 12px;
   line-height: 1.35;
+  transition: border-color var(--dur-mid), transform var(--dur-mid), background var(--dur-mid);
 }
-[data-theme="light"] .gate-feats li { background: rgba(20, 22, 25, 0.022); }
+.gate-feats li:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-accent);
+}
+.gate-feats li svg {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  color: var(--text-soft);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+}
+.gate-feats li:nth-child(2) svg { color: var(--bills); background: var(--bills-soft); border-color: color-mix(in srgb, var(--bills) 22%, transparent); }
+.gate-feats li:nth-child(3) svg { color: var(--savings); background: var(--savings-soft); border-color: color-mix(in srgb, var(--savings) 22%, transparent); }
+.gate-feats li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
 .gate-feats b { font-weight: 680; }
 .gate-feats small { color: var(--muted); font-size: 10.5px; }
 
+.gate-cta {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  animation: gate-rise 0.65s var(--ease-out) 0.24s both;
+}
 .btn-google {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 46px;
-  padding: 12px 16px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong);
-  background: #f7f8f9;
-  color: #1b1d21;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.7);
-  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast), box-shadow var(--dur-fast);
+  min-height: 50px;
+  padding: 13px 20px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--btn-primary);
+  color: var(--btn-primary-text);
+  font-size: var(--fs-body-lg);
+  font-weight: 720;
+  letter-spacing: -0.01em;
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast), filter var(--dur-fast);
 }
-.btn-google:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.75); }
-.btn-google:active { transform: translateY(0); }
-.btn-google[disabled] { opacity: 0.7; transform: none; cursor: progress; }
-.btn-google .g-ico { flex-shrink: 0; }
+.btn-google:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 16px 36px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.btn-google:active { transform: translateY(0) scale(0.99); }
+.btn-google[disabled] { opacity: 0.68; transform: none; cursor: progress; }
+.btn-google.busy { cursor: progress; }
+.btn-google .g-ico {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  padding: 3px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.gate-shell.has-error .btn-google { animation: gate-shake 0.42s var(--ease-out); }
+@keyframes gate-shake {
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
 .gate-error {
   min-height: 0;
   margin-top: 10px;
@@ -200,40 +418,80 @@ html.no-fx .gate-glow { animation: none !important; }
   color: var(--expense);
 }
 .gate-error:empty { display: none; }
-.gate-error.big { font-size: var(--fs-small); color: var(--text-soft); max-width: 380px; text-align: center; }
+.gate-error.big {
+  margin-top: 0;
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+  max-width: 380px;
+  text-align: center;
+}
 .gate-note {
   display: flex;
   align-items: flex-start;
   justify-content: center;
   gap: 6px;
   margin-top: 14px;
+  padding: 0 6px;
   font-size: 10.5px;
   line-height: 1.5;
   color: var(--faint);
   text-align: left;
 }
-.gate-note svg { flex-shrink: 0; margin-top: 1px; }
+.gate-note svg { flex-shrink: 0; margin-top: 2px; }
 
+/* Загрузка: спокойные точки-индикатор в цвете текста. */
 .gate-loader {
   display: flex;
-  gap: 6px;
+  gap: 7px;
+  margin-top: 2px;
 }
 .gate-loader i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.4;
-  animation: gate-pulse 1.1s ease-in-out infinite;
+  background: var(--text-soft);
+  opacity: 0.3;
+  animation: gate-pulse 1.2s ease-in-out infinite;
 }
-.gate-loader i:nth-child(2) { animation-delay: 0.15s; }
-.gate-loader i:nth-child(3) { animation-delay: 0.3s; }
+.gate-loader i:nth-child(2) { animation-delay: 0.16s; }
+.gate-loader i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes gate-pulse {
-  50% { opacity: 1; transform: scale(1.25); }
+  50% { opacity: 1; transform: scale(1.3); }
 }
-.gate-error[data-stage] .gate-actions { display: flex; gap: 9px; flex-wrap: wrap; justify-content: center; }
-.gate-stage.gate-error { max-width: 380px; gap: 0; }
-.gate-actions { display: flex; flex-direction: column; gap: 8px; width: min(320px, 100%); }
+
+.gate-stage.gate-error {
+  max-width: 380px;
+  gap: 0;
+  padding: 30px 24px;
+  border-radius: 26px;
+  border: 1px solid var(--line-strong);
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 20px 60px -28px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+[data-theme="light"] .gate-stage.gate-error {
+  box-shadow: 0 20px 50px -28px rgba(20, 22, 25, 0.3), inset 0 1px 0 #fff;
+}
+.gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, 100%);
+  margin-top: 18px;
+}
+
+html.no-fx .gate-logo,
+html.no-fx .gate-logo-ring,
+html.no-fx .gate-logo-wrap::before,
+html.no-fx .gate-aurora,
+html.no-fx .gate-beam,
+html.no-fx .gate-title em,
+html.no-fx .gate-week-bars i,
+html.no-fx .gate-shell,
+html.no-fx .gate-hero,
+html.no-fx .gate-week,
+html.no-fx .gate-feats,
+html.no-fx .gate-cta { animation: none !important; }
 
 /* ── Приветствие после входа ────────────────────────────────────────────── */
 .splash {
@@ -242,7 +500,9 @@ html.no-fx .gate-glow { animation: none !important; }
   z-index: 290;
   display: none;
   place-items: center;
-  background: radial-gradient(60% 50% at 50% 45%, var(--surface-1), var(--bg) 78%);
+  background-color: var(--bg);
+  background-image: var(--atmosphere);
+  background-attachment: fixed;
 }
 .splash.open { display: grid; animation: fade-in 0.3s ease; }
 .splash.hide { animation: splash-out 0.46s var(--ease-out) forwards; }
@@ -261,7 +521,7 @@ html.no-fx .gate-glow { animation: none !important; }
 .splash .gate-logo-wrap { width: 116px; height: 116px; margin-bottom: 14px; }
 .splash-hi {
   font-size: clamp(24px, 4vw, 32px);
-  font-weight: 780;
+  font-weight: 760;
   letter-spacing: -0.03em;
 }
 .splash-sub {
@@ -340,57 +600,130 @@ body.sheet-open { overflow: hidden; }
 .sync-btn[data-state="saved"] { display: none; }
 .sync-btn[data-state="syncing"] { color: var(--muted); }
 .sync-btn[data-state="syncing"] svg { animation: spin 1.1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .sync-btn[data-state="error"] { display: grid; color: var(--expense); border-color: rgba(209, 129, 129, 0.35); }
 
-/* ── Телефон: аккуратный нижний бар ─────────────────────────────────────── */
+/* ── Телефон: нижняя навигация — та же пилюля, что и на десктопе ─────────── */
 @media (max-width: 760px) {
   .sheet-btn { display: grid; }
-  .nav {
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    width: min(360px, calc(100% - 28px));
-    gap: 2px;
-    padding: 5px;
-    justify-content: space-between;
-    border-radius: var(--r-pill);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  }
-  .nav button {
-    flex: 1;
-    min-width: 0;
-    gap: 0;
-    padding: 11px 6px;
-    border-radius: var(--r-pill);
-    font-size: 0;
-  }
-  .nav button svg {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-  }
-  .nav button.active {
-    background: var(--nav-active);
-    color: var(--nav-active-text);
+  .nav { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Шторка быстрых действий из центральной «+» */
+.quick-sheet {
+  max-height: min(78vh, 520px);
+}
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 2px;
+}
+.quick-action {
+  --tone: var(--text-soft);
+  --tone-soft: rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+}
+.quick-action:hover {
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.quick-action:active { transform: scale(0.98); }
+.quick-action.tone-expense { --tone: var(--expense); --tone-soft: var(--expense-soft); }
+.quick-action.tone-income { --tone: var(--income); --tone-soft: var(--income-soft); }
+.quick-action.tone-bills { --tone: var(--bills); --tone-soft: var(--bills-soft); }
+.quick-action.tone-savings { --tone: var(--savings); --tone-soft: var(--savings-soft); }
+.quick-action .quick-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.quick-action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-action-text b {
+  font-size: 12.5px;
+  font-weight: 670;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.quick-action-text small {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+@media (min-width: 761px) {
+  .quick-sheet {
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    width: min(460px, calc(100% - 40px));
+    margin: 0 auto;
+    padding: 10px 16px 18px;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 24px;
   }
 }
 
 /* Плавающий бар перекрывает календарь дней, поэтому на телефоне он опускается ниже,
    а запас снизу растёт — контент не встречается с баром при прокрутке. */
 @media (max-width: 760px) {
-  .main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .main { padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── Телефон: экран входа и загрузки ─────────────────────────────────────── */
+@media (max-width: 760px) {
+  .gate {
+    padding: calc(18px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  }
+  .gate-shell {
+    gap: 18px;
+    padding: 28px 18px 22px;
+    border-radius: 26px;
+  }
+  .gate-logo-wrap.hero-logo { width: 84px; height: 84px; margin-bottom: 14px; }
+  .gate-feats { grid-template-columns: 1fr; gap: 8px; }
+  .gate-feats li { padding: 11px 12px; }
+  .gate-week { padding: 8px 13px; gap: 10px; }
+  .gate-week-label { font-size: 9px; letter-spacing: 0.08em; }
+  .gate-title { font-size: clamp(26px, 8vw, 34px); }
+  .gate-lead { font-size: 12.5px; }
 }
 
 @media (max-width: 430px) {
-  .gate { padding: 14px; }
-  .gate-card { padding: 22px 18px 18px; border-radius: var(--r-xl); }
-  .gate-logo-wrap { width: 104px; height: 104px; }
-  .gate-logo-wrap.card-logo { margin-bottom: 12px; }
-  .gate-feats { margin-bottom: 16px; }
-  .gate-brand { font-size: 24px; }
-  .gate-title { font-size: 18px; }
-  .gate-feats li { font-size: 11px; padding: 7px 9px; }
+  .gate {
+    padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+  }
+  .gate-shell { gap: 16px; padding: 24px 14px 20px; border-radius: 24px; }
+  .gate-logo-wrap.hero-logo { width: 76px; height: 76px; margin-bottom: 12px; }
+  .gate-logo-wrap.load-logo { width: 96px; height: 96px; }
+  .gate-brand { font-size: 21px; }
+  .gate-brand.sm { font-size: 17px; }
+  .gate-title { font-size: 27px; margin-bottom: 10px; }
+  .gate-lead { font-size: 12px; line-height: 1.55; }
+  .gate-week-bars { height: 20px; }
+  .gate-feats li { font-size: 11.5px; padding: 10px 10px; }
+  .gate-feats li svg { width: 28px; height: 28px; padding: 5px; }
+  .btn-google { min-height: 48px; font-size: 14px; }
 }
 
-@media (max-width: 360px) {
-  .nav { width: calc(100% - 20px); }
-  .nav button svg { width: 19px; height: 19px; }
+@media (max-height: 700px) {
+  .gate-shell { gap: 14px; padding-top: 22px; padding-bottom: 20px; }
+  .gate-logo-wrap.hero-logo { width: 72px; height: 72px; margin-bottom: 10px; }
+  .gate-title { margin-bottom: 8px; }
 }

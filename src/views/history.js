@@ -4,11 +4,10 @@
 import { getState } from '../state/store.js';
 import { monthStats } from '../core/finance.js';
 import { rub, fmt, pct } from '../core/money.js';
-import { niceDate, parseDate } from '../core/dates.js';
+import { niceDate, parseDate, plural } from '../core/dates.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../ui/html.js';
 import { category } from '../ui/catalog.js';
-import { txRow } from './home.js';
 
 const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const MONTHS_GEN_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -18,6 +17,7 @@ const ui = {
   month: new Date().getMonth(),
   mode: 'days', // days | weeks
   filter: 'all',
+  opsOpen: false,
 };
 
 function niceMax(v) {
@@ -28,105 +28,112 @@ function niceMax(v) {
   return 10 * pow;
 }
 
-function chartSVG(ms) {
-  const W = 1000;
-  const H = 320;
-  const left = 56;
-  const right = 14;
-  const top = 20;
-  const bottom = 36;
-  const plotW = W - left - right;
-  const plotH = H - top - bottom;
-  const baseY = top + plotH;
+function chartBuckets(ms) {
+  if (ui.mode === 'weeks') {
+    return ms.weeks.map((w, i) => ({
+      label: w.from === w.to ? String(w.from) : `${w.from}–${w.to}`,
+      sub: `Неделя ${i + 1} · ${w.from}–${w.to} ${MONTHS_GEN_SHORT[ui.month]}`,
+      income: w.income || 0,
+      expense: w.expense || 0,
+    }));
+  }
+  return ms.days.map(d => ({
+    label: String(d.day),
+    sub: niceDate(d.date),
+    income: d.income || 0,
+    expense: d.expense || 0,
+  }));
+}
 
-  const buckets = ui.mode === 'weeks'
-    ? ms.weeks.map((w, i) => ({ label: `${w.from}–${w.to}`, sub: `Неделя ${i + 1} · ${w.from}–${w.to} ${MONTHS_GEN_SHORT[ui.month]}`, income: w.income, expense: w.expense }))
-    : ms.days.map((d, i) => ({ label: d.day, sub: niceDate(d.date), income: d.income, expense: d.expense }));
+function signedAmount(v) {
+  if (!v) return '0 ₽';
+  return `${v > 0 ? '+' : '−'}${rub(Math.abs(v))}`;
+}
 
+function readoutHTML(b) {
+  return `<span class="readout-label">${esc(b.sub)}</span>
+    <span class="readout-item income"><i class="swatch income"></i>Доходы <b>${rub(b.income)}</b></span>
+    <span class="readout-item expense"><i class="swatch expense"></i>Расходы <b>${rub(b.expense)}</b></span>`;
+}
+
+function compactTick(v) {
+  if (v >= 1000000) {
+    const n = v / 1000000;
+    return `${Number.isInteger(n) ? n : n.toFixed(1).replace('.', ',')}м`;
+  }
+  if (v >= 1000) return `${Math.round(v / 1000)}к`;
+  return fmt(v);
+}
+
+function chartHTML(ms) {
+  const buckets = chartBuckets(ms);
   const max = niceMax(Math.max(1, ...buckets.map(b => Math.max(b.income, b.expense))));
   const ticks = 4;
-  const grid = Array.from({ length: ticks + 1 }, (_, i) => {
-    const value = (max / ticks) * i;
-    const y = baseY - (value / max) * plotH;
-    const label = value >= 1000 ? `${Math.round(value / 1000)}к` : fmt(value);
-    return `<line x1="${left}" y1="${y}" x2="${W - right}" y2="${y}" class="chart-grid${i === 0 ? ' base' : ''}"/>
-      <text x="${left - 10}" y="${y + 4}" text-anchor="end" class="chart-axis">${label}</text>`;
+  const now = new Date();
+  const isCurrent = ui.year === now.getFullYear() && ui.month === now.getMonth();
+  // По умолчанию — сегодня в текущем месяце, иначе самый активный день/неделя.
+  let defaultI = 0;
+  if (ui.mode === 'days' && isCurrent) {
+    const idx = buckets.findIndex((b, i) => ms.days[i]?.day === now.getDate());
+    if (idx >= 0) defaultI = idx;
+  } else {
+    defaultI = buckets.reduce((best, b, i) => (
+      b.income + b.expense > buckets[best].income + buckets[best].expense ? i : best
+    ), 0);
+  }
+
+  const grid = Array.from({ length: ticks + 1 }, (_, i) => (
+    `<i class="${i === 0 ? 'base' : ''}" style="bottom:${(i / ticks) * 100}%"></i>`
+  )).join('');
+  const yLabels = Array.from({ length: ticks + 1 }, (_, i) => (
+    `<span style="bottom:${(i / ticks) * 100}%">${compactTick((max / ticks) * i)}</span>`
+  )).join('');
+
+  const peakI = buckets.reduce((best, b, i) => (b.expense > buckets[best].expense ? i : best), 0);
+  const hasPeak = buckets[peakI] && buckets[peakI].expense > 0;
+
+  const cols = buckets.map((b, i) => {
+    const showLabel = buckets.length <= 7 || i === 0 || i === buckets.length - 1 || i % 5 === 0;
+    const hIn = pct(b.income, max);
+    const hEx = pct(b.expense, max);
+    const isPeak = hasPeak && i === peakI;
+    return `<button type="button" class="chart-col${i === defaultI ? ' selected' : ''}${isPeak ? ' peak' : ''}"
+        data-chart-hit data-i="${i}" data-label="${esc(b.sub)}" data-income="${b.income}" data-expense="${b.expense}"
+        aria-label="${esc(b.sub)}: доходы ${rub(b.income)}, расходы ${rub(b.expense)}${isPeak ? ', самый затратный день' : ''}" aria-pressed="${i === defaultI}">
+      <span class="chart-pair" aria-hidden="true">
+        <i class="chart-bar income" style="height:${hIn}%${b.income > 0 ? ';min-height:2px' : ''}"></i>
+        <i class="chart-bar expense" style="height:${hEx}%${b.expense > 0 ? ';min-height:2px' : ''}"></i>
+        ${isPeak ? `<span class="chart-peak" style="bottom:calc(${hEx}% + 6px)">${rub(b.expense)}</span>` : ''}
+      </span>
+      <span class="chart-x" aria-hidden="true">${showLabel ? b.label : ''}</span>
+    </button>`;
   }).join('');
 
-  const gW = plotW / buckets.length;
-  const barW = Math.min(ui.mode === 'weeks' ? 28 : 13, Math.max(2.5, gW * 0.32));
-  const bars = buckets.map((b, i) => {
-    const cx = left + gW * i + gW / 2;
-    const xIn = cx - 1.5;
-    const xEx = cx + 1.5;
-    const hIn = (b.income / max) * plotH;
-    const hEx = (b.expense / max) * plotH;
-    const showLabel = buckets.length <= 6 || i === 0 || (i + 1) % 5 === 0 || i === buckets.length - 1;
-    const label = showLabel ? b.label : '';
-    return `<g class="chart-col" data-chart-hit data-i="${i}"
-        data-label="${b.sub}" data-income="${b.income}" data-expense="${b.expense}">
-      <rect x="${left + gW * i}" y="${top}" width="${gW}" height="${plotH}" class="chart-hover" rx="6"/>
-      ${hIn > 0.4 ? `<rect x="${xIn - barW / 2}" y="${baseY - hIn}" width="${barW}" height="${hIn}" rx="${Math.min(3, barW / 2)}" class="bar-income"/>` : ''}
-      ${hEx > 0.4 ? `<rect x="${xEx - barW / 2}" y="${baseY - hEx}" width="${barW}" height="${hEx}" rx="${Math.min(3, barW / 2)}" class="bar-expense"/>` : ''}
-      ${label !== '' ? `<text x="${cx}" y="${H - 12}" text-anchor="middle" class="chart-axis x">${label}</text>` : ''}
-    </g>`;
-  }).join('');
-
-  const modeToggle = `<div class="segmented">
-      <button type="button" class="${ui.mode === 'days' ? 'active' : ''}" data-action="chart-mode" data-mode="days">По дням</button>
-      <button type="button" class="${ui.mode === 'weeks' ? 'active' : ''}" data-action="chart-mode" data-mode="weeks">По неделям</button>
+  const modeToggle = `<div class="segmented" role="group" aria-label="Группировка графика">
+      <button type="button" class="${ui.mode === 'days' ? 'active' : ''}" data-action="chart-mode" data-mode="days" aria-pressed="${ui.mode === 'days'}">По дням</button>
+      <button type="button" class="${ui.mode === 'weeks' ? 'active' : ''}" data-action="chart-mode" data-mode="weeks" aria-pressed="${ui.mode === 'weeks'}">По неделям</button>
     </div>`;
 
-  return `<div class="chart-wrap" id="chartWrap">
+  return `<div class="chart-wrap mode-${ui.mode}" id="chartWrap">
     <div class="chart-top">
       <div class="chart-legend">
-        <span class="legend"><i class="dot income"></i>Доходы</span>
-        <span class="legend"><i class="dot expense"></i>Расходы</span>
+        <span class="legend"><i class="swatch income"></i>Доходы</span>
+        <span class="legend"><i class="swatch expense"></i>Расходы</span>
       </div>
       ${modeToggle}
     </div>
-    <div class="chart-scroll">
-      <svg class="month-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="График доходов и расходов за месяц">
-        ${grid}
-        ${bars}
-      </svg>
-      <div class="chart-tip" id="chartTip" hidden></div>
+    <div class="chart-body">
+      <div class="chart-y" aria-hidden="true">${yLabels}</div>
+      <div class="chart-main">
+        <div class="chart-plot" role="group" aria-label="График доходов и расходов">
+          <div class="chart-grid-lines" aria-hidden="true">${grid}</div>
+          <div class="chart-bars" style="--cols:${buckets.length}">${cols}</div>
+        </div>
+      </div>
     </div>
-    <div class="chart-foot">
-      <span>Наведи на столбец, чтобы увидеть суммы за день или неделю</span>
-    </div>
+    <div class="chart-readout" id="chartReadout" aria-live="polite">${readoutHTML(buckets[defaultI])}</div>
+    <div class="chart-tip" id="chartTip" hidden></div>
   </div>`;
-}
-
-function categoryBreakdown(S, ms) {
-  const sums = new Map();
-  const first = ms.first;
-  const last = ms.last;
-  for (const t of S.transactions) {
-    if (!t.date) continue;
-    const d = parseDate(t.date);
-    if (d < first || d > last) continue;
-    let key = null;
-    if (t.type === 'expense') key = t.category || 'other';
-    else if (t.type === 'bill_payment') key = 'bills';
-    else if (t.type === 'expense_correction') key = t.category || 'other';
-    if (!key) continue;
-    const sign = t.type === 'expense_correction' ? -1 : 1;
-    sums.set(key, (sums.get(key) || 0) + t.amount * sign);
-  }
-  const rows = [...sums.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const total = rows.reduce((a, [, v]) => a + v, 0);
-  if (!rows.length) return '';
-  const max = rows[0][1];
-  return `<div class="cat-list">${rows.slice(0, 6).map(([id, value]) => {
-    const c = id === 'bills' ? { label: 'Платежи', icon: 'receipt', tone: 'bills' } : category(id);
-    return `<div class="cat-row">
-      <span class="tx-icon ${c.tone || 'expense'}">${icon(c.icon, { size: 15 })}</span>
-      <div class="cat-main"><div class="cat-top"><b>${esc(c.label)}</b><span class="num">${rub(value)}</span></div>
-      <div class="track thin"><i class="cat-${c.tone || 'expense'}" style="width:${Math.round((value / max) * 100)}%"></i></div></div>
-      <span class="cat-pct">${Math.round((value / total) * 100)}%</span>
-    </div>`;
-  }).join('')}</div>`;
 }
 
 function filteredTransactions(S, ms, filter) {
@@ -146,6 +153,34 @@ function filteredTransactions(S, ms, filter) {
     .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
 }
 
+function historyRow(t) {
+  const isIncome = t.type === 'income';
+  const isSaving = t.type === 'allocation' && t.bucket === 'savings';
+  const isBill = t.type === 'bill_payment';
+  const cat = isBill
+    ? { icon: 'receipt', label: 'Платёж', tone: 'bills' }
+    : isSaving
+      ? category('savings')
+      : isIncome
+        ? category(t.category || 'salary')
+        : category(t.category || 'other');
+  const tone = isIncome ? 'income' : isSaving ? 'savings' : isBill ? 'bills' : 'expense';
+  const plus = isIncome || isSaving;
+  const sign = plus ? '+' : '−';
+  const title = t.note || cat.label || (isIncome ? 'Доход' : 'Расход');
+  const sub = cat.label && cat.label !== title ? cat.label : '';
+  const canDelete = !isIncome && !isBill && !(t.category === 'savings' && t.type === 'allocation');
+  const del = canDelete
+    ? `<button class="icon-btn danger tx-del" data-action="delete-tx" data-id="${t.id}" aria-label="Удалить операцию" title="Удалить операцию">${icon('trash-2', { size: 15 })}</button>`
+    : `<span class="tx-del-space"></span>`;
+  return `<div class="tx" data-tx-id="${t.id}">
+      <span class="tx-glyph ${tone}" aria-hidden="true">${icon(cat.icon, { size: 18 })}</span>
+      <div class="tx-main"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+      <span class="tx-amount${plus ? ' pos' : ''}">${sign}${rub(t.amount)}</span>
+      ${del}
+    </div>`;
+}
+
 function transactionsHTML(list) {
   if (!list.length) return `<div class="empty"><span>За выбранный период операций нет.<br>Добавь расход или внеси доход — они появятся здесь и на графике.</span></div>`;
   const groups = new Map();
@@ -160,10 +195,10 @@ function transactionsHTML(list) {
     const dayIncome = items.filter(t => t.type === 'income').reduce((a, t) => a + t.amount, 0);
     return `<div class="tx-day-group">
       <div class="tx-day-head">
-        <span><b>${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }).replace('.', '')}</b></span>
-        <span class="tx-day-total">${dayIncome ? `<b class="pos">+${fmt(dayIncome)} ₽</b>` : ''}${dayExpense ? `<b class="${dayExpense > 0 ? 'neg' : ''}">−${fmt(dayExpense)} ₽</b>` : ''}</span>
+        <span class="tx-day-date">${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }).replace('.', '')}</span>
+        <span class="tx-day-total">${dayIncome ? `<b class="pos">+${fmt(dayIncome)} ₽</b>` : ''}${dayExpense > 0 ? `<b class="neg">−${fmt(dayExpense)} ₽</b>` : ''}</span>
       </div>
-      <div class="tx-list">${items.map(t => txRow(t, true)).join('')}</div>
+      <div class="tx-list">${items.map(historyRow).join('')}</div>
     </div>`;
   }).join('');
 }
@@ -178,52 +213,45 @@ export function renderHistory() {
   const filters = [
     ['all', 'Все'], ['income', 'Доходы'], ['expense', 'Расходы'], ['bill', 'Платежи'], ['savings', 'Накопления'],
   ];
-  const maxExpenseDay = Math.max(0, ...ms.days.map(d => d.expense));
 
-  return `<div class="page-head">
-      <div class="page-title">
-        <span class="eyebrow">Доходы и расходы</span>
-        <h1>История</h1>
+  const hasChart = ms.income || ms.expense || ms.saved;
+  return `<div class="history-stack">
+      <div class="month-nav">
+        <button class="icon-btn" data-action="month-prev" aria-label="Предыдущий месяц" title="Предыдущий месяц">${icon('chevron-left', { size: 20 })}</button>
+        <div class="month-title">
+          <span class="eyebrow">${isCurrent ? 'Текущий месяц' : 'Выбранный месяц'}</span>
+          <h2>${dateLabel}</h2>
+          ${isCurrent ? '' : `<button type="button" class="month-reset" data-action="month-current">Вернуться к текущему</button>`}
+        </div>
+        <button class="icon-btn" data-action="month-next" aria-label="Следующий месяц" title="Следующий месяц" ${isCurrent ? 'disabled' : ''}>${icon('chevron-right', { size: 20 })}</button>
       </div>
-      <div class="page-actions">
-        <button class="btn" data-action="open-expense">Расход</button>
-        <button class="btn primary" data-action="open-income">Доход</button>
-      </div>
-    </div>
 
-    <div class="history-stack">
-      <section class="panel month-panel">
-        <div class="month-nav">
-          <button class="icon-btn" data-action="month-prev" aria-label="Предыдущий месяц">${icon('chevron-left', { size: 18 })}</button>
-          <div class="month-title"><span class="eyebrow">${isCurrent ? 'Текущий месяц' : 'Выбранный месяц'}</span><h2>${dateLabel}</h2></div>
-          <button class="icon-btn" data-action="month-next" aria-label="Следующий месяц" ${isCurrent ? 'disabled' : ''}>${icon('chevron-right', { size: 18 })}</button>
-        </div>
-        <div class="month-stats">
-          <div class="stat-card income"><div><small>Доходы</small><b>${rub(ms.income)}</b></div></div>
-          <div class="stat-card expense"><div><small>Расходы</small><b>${rub(ms.expense)}</b></div></div>
-          <div class="stat-card savings"><div><small>Отложено</small><b>${rub(ms.saved)}</b></div></div>
-          <div class="stat-card net"><div><small>Чистый поток</small><b class="${ms.net >= 0 ? 'pos' : 'neg'}">${ms.net >= 0 ? '+' : '−'}${fmt(Math.abs(ms.net))} ₽</b></div></div>
-        </div>
-        ${ms.income || ms.expense || ms.saved ? chartSVG(ms) : `<div class="empty chart-empty"><span>В ${MONTHS_GEN_SHORT[ui.month]} ${ui.year} ещё нет операций.<br>Внеси зарплату или расход — график появится автоматически.</span><button class="btn sm primary" data-action="open-income">Внести доход</button></div>`}
-        ${ms.days.some(d => d.expense > 0) ? `<div class="month-max">Самый затратный день: ${niceDate(ms.days.find(d => d.expense === maxExpenseDay).date)} — ${rub(maxExpenseDay)}</div>` : ''}
+      <div class="month-stats" aria-label="Итоги месяца">
+        <div class="stat-card income"><span class="stat-label">Доходы</span><b>${signedAmount(ms.income)}</b></div>
+        <div class="stat-card expense"><span class="stat-label">Расходы</span><b>${ms.expense ? `−${rub(ms.expense)}` : '0 ₽'}</b></div>
+        <div class="stat-card savings"><span class="stat-label">Отложено</span><b>${rub(ms.saved)}</b></div>
+        <div class="stat-card net"><span class="stat-label">Чистый поток</span><b class="${ms.net > 0 ? 'pos' : ms.net < 0 ? 'neg' : ''}">${signedAmount(ms.net)}</b></div>
+      </div>
+
+      <section class="panel history-chart" aria-label="График за месяц">
+        ${hasChart ? chartHTML(ms) : `<div class="empty chart-empty"><span>В ${MONTHS_GEN_SHORT[ui.month]} ${ui.year} ещё нет операций.<br>Внеси зарплату или расход — график появится автоматически.</span><button class="btn sm primary" data-action="open-income">Внести доход</button></div>`}
       </section>
 
-      <div class="history-grid">
-        <section class="panel">
-          <div class="panel-head">
-            <div class="panel-title"><h3>Операции</h3></div>
-            <span class="hint">${filtered.length} ${filtered.length === 1 ? 'запись' : filtered.length < 5 && filtered.length > 0 ? 'записи' : 'записей'}</span>
-          </div>
-          <div class="filter-row">
-            ${filters.map(([id, label]) => `<button class="chip${ui.filter === id ? ' active' : ''}" data-action="history-filter" data-filter="${id}">${label}</button>`).join('')}
+      <details class="ops-details" id="historyOpsDetails"${ui.opsOpen ? ' open' : ''}>
+        <summary class="section-head ops-summary">
+          <h2>Операции</h2>
+          <span class="ops-meta">
+            <span class="history-count">${filtered.length} ${plural(filtered.length, 'запись', 'записи', 'записей')}</span>
+            <span class="ops-chev" aria-hidden="true">${icon('chevron-right', { size: 16 })}</span>
+          </span>
+        </summary>
+        <div class="ops-body">
+          <div class="filter-row" role="group" aria-label="Фильтр операций">
+            ${filters.map(([id, label]) => `<button class="chip${ui.filter === id ? ' active' : ''}" data-action="history-filter" data-filter="${id}" aria-pressed="${ui.filter === id}">${label}</button>`).join('')}
           </div>
           <div class="history-list">${transactionsHTML(filtered)}</div>
-        </section>
-        ${ms.expense > 0 ? `<aside class="col"><section class="panel">
-          <div class="panel-head"><div class="panel-title"><h3>Куда ушли деньги</h3></div></div>
-          ${categoryBreakdown(S, ms)}
-        </section></aside>` : ''}
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
@@ -238,30 +266,101 @@ export function shiftMonth(delta) {
   ui.year = year;
 }
 
+export function resetMonth() {
+  const now = new Date();
+  ui.month = now.getMonth();
+  ui.year = now.getFullYear();
+}
+
 export function setChartMode(mode) { ui.mode = mode === 'weeks' ? 'weeks' : 'days'; }
 export function setHistoryFilter(filter) { ui.filter = filter; }
 
-// Интерактивная подсказка на графике.
+// Интерактивная подсказка и читаемая сводка под графиком.
 export function bindChartTooltip(root) {
+  const ops = root.querySelector('#historyOpsDetails');
+  if (ops) ops.addEventListener('toggle', () => { ui.opsOpen = ops.open; });
   const wrap = root.querySelector('#chartWrap');
   const tip = root.querySelector('#chartTip');
+  const readout = root.querySelector('#chartReadout');
   if (!wrap || !tip) return;
-  const show = e => {
-    const hit = e.target.closest && e.target.closest('[data-chart-hit]');
-    if (!hit) { tip.hidden = true; return; }
-    const income = Number(hit.dataset.income) || 0;
-    const expense = Number(hit.dataset.expense) || 0;
-    tip.innerHTML = `<b>${esc(hit.dataset.label)}</b><span><i class="dot income"></i>Доходы <b>${rub(income)}</b></span><span><i class="dot expense"></i>Расходы <b>${rub(expense)}</b></span>`;
+  let lastPointer = 'mouse';
+
+  const cols = () => [...wrap.querySelectorAll('[data-chart-hit]')];
+  const dataOf = el => ({
+    label: el.dataset.label || '',
+    income: Number(el.dataset.income) || 0,
+    expense: Number(el.dataset.expense) || 0,
+  });
+  const paintReadout = d => {
+    if (!readout) return;
+    readout.innerHTML = readoutHTML({ sub: d.label, income: d.income, expense: d.expense });
+  };
+  const restoreReadout = () => {
+    const sel = wrap.querySelector('.chart-col.selected') || cols()[0];
+    if (sel) paintReadout(dataOf(sel));
+  };
+  const select = col => {
+    if (!col) return;
+    cols().forEach(c => {
+      const on = c === col;
+      c.classList.toggle('selected', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    paintReadout(dataOf(col));
+  };
+  const showTip = (col, e) => {
+    const d = dataOf(col);
+    tip.innerHTML = `<b>${esc(d.label)}</b><span><i class="swatch income"></i>Доходы <b>${rub(d.income)}</b></span><span><i class="swatch expense"></i>Расходы <b>${rub(d.expense)}</b></span>`;
     tip.hidden = false;
-    const host = wrap.querySelector('.chart-scroll').getBoundingClientRect();
-    const x = e.clientX - host.left;
-    const y = e.clientY - host.top;
+    const rect = wrap.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
     const tw = tip.offsetWidth || 190;
     const th = tip.offsetHeight || 88;
-    tip.style.left = `${Math.min(Math.max(8, x - tw / 2), host.width - tw - 8)}px`;
-    tip.style.top = `${Math.max(4, y - th - 14)}px`;
+    tip.style.left = `${Math.min(Math.max(8, x - tw / 2), Math.max(8, wrap.clientWidth - tw - 8))}px`;
+    tip.style.top = `${Math.max(6, y - th - 14)}px`;
   };
-  wrap.addEventListener('pointermove', show);
-  wrap.addEventListener('pointerdown', show);
-  wrap.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+  wrap.addEventListener('pointerdown', e => {
+    lastPointer = e.pointerType || 'mouse';
+    if (lastPointer === 'mouse') {
+      const col = e.target.closest?.('[data-chart-hit]');
+      if (col) showTip(col, e);
+    }
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const col = e.target.closest?.('[data-chart-hit]');
+    if (!col) { tip.hidden = true; return; }
+    showTip(col, e);
+    paintReadout(dataOf(col));
+  });
+  wrap.addEventListener('pointerleave', () => {
+    tip.hidden = true;
+    restoreReadout();
+  });
+  wrap.addEventListener('click', e => {
+    const col = e.target.closest?.('[data-chart-hit]');
+    if (!col) return;
+    select(col);
+    if (lastPointer === 'mouse') showTip(col, e);
+    else tip.hidden = true;
+  });
+  wrap.addEventListener('focusin', e => {
+    const col = e.target.closest?.('[data-chart-hit]');
+    if (col) select(col);
+  });
+  wrap.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const col = e.target.closest?.('[data-chart-hit]');
+    if (!col) return;
+    const list = cols();
+    const i = list.indexOf(col);
+    const next = list[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+      select(next);
+    }
+  });
 }

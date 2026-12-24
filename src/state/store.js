@@ -91,21 +91,27 @@ export function bindCloud(writer, onError = null) {
 }
 
 // Запись идёт очередью, чтобы быстрые изменения не обгоняли друг друга.
-function persist() {
-  if (!cloud) return;
+// Возвращает промис с результатом записи: true — облако приняло снимок.
+function persist(snapshotOverride = null) {
+  if (!cloud) return Promise.resolve(true);
   setStatus('syncing');
-  const snapshot = JSON.parse(JSON.stringify(state));
+  const snapshot = snapshotOverride || JSON.parse(JSON.stringify(state));
   const writer = cloud;
-  chain = chain
+  const job = chain
     .then(() => writer.write(snapshot))
     .then(() => {
       if (cloud === writer && saveTimer === 0) setStatus('saved');
+      return true;
     })
     .catch(err => {
-      if (cloud !== writer) return;
-      setStatus('error');
-      if (typeof writer.onError === 'function') writer.onError(err);
+      if (cloud === writer) {
+        setStatus('error');
+        if (typeof writer.onError === 'function') writer.onError(err);
+      }
+      return false;
     });
+  chain = job;
+  return job;
 }
 
 export function getState() {
@@ -114,17 +120,16 @@ export function getState() {
 
 // Сохранить текущее состояние в облако (с небольшой задержкой при серии правок).
 export function save({ immediate = false } = {}) {
-  if (!cloud) return;
+  if (!cloud) return Promise.resolve(true);
   clearTimeout(saveTimer);
   saveTimer = 0;
-  if (immediate) {
-    persist();
-    return;
-  }
-  saveTimer = setTimeout(() => {
-    saveTimer = 0;
-    persist();
-  }, 350);
+  if (immediate) return persist();
+  return new Promise(resolve => {
+    saveTimer = setTimeout(() => {
+      saveTimer = 0;
+      persist().then(resolve);
+    }, 350);
+  });
 }
 
 export function update(mutator) {
@@ -152,10 +157,21 @@ export function adopt(next) {
 }
 
 // Сброс: пустое состояние с нуля, в облако уходит сразу.
-export function reset() {
-  state = defaultState();
-  save({ immediate: true });
+// Ждём подтверждения записи, чтобы перезагрузка не оборвала сохранение.
+// Если облако недоступно — возвращаем прежние данные и сообщаем об ошибке.
+export async function reset() {
+  const prev = state;
+  const fresh = defaultState();
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  state = fresh;
   emit();
+  const ok = await persist(JSON.parse(JSON.stringify(fresh)));
+  if (!ok) {
+    state = prev;
+    emit();
+  }
+  return ok;
 }
 
 export function exportJson() {

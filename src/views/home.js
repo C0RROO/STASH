@@ -1,5 +1,5 @@
-// Экран «Обзор»: дневной лимит, текущая неделя по дням, быстрые действия
-// и два блока-конверта в сайдбаре (цель и деньги).
+// Экран «Обзор»: баланс на счёте, витрина конвертов, быстрые действия,
+// план на 7 дней, сводка недели и сайдбар (цель и деньги).
 
 import { getState } from '../state/store.js';
 import {
@@ -7,225 +7,370 @@ import {
 } from '../core/finance.js';
 import { rub, fmt, pct } from '../core/money.js';
 import {
-  niceDate, daysWord, addDays,
+  niceDate, addDays, parseDate,
 } from '../core/dates.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../ui/html.js';
 import { category } from '../ui/catalog.js';
 
 const WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const CARD_TINTS = ['red', 'ink', 'green', 'gold'];
+const DECK_MQ = '(max-width: 760px)';
 
-export function greeting(now = new Date()) {
-  const h = now.getHours();
-  if (h < 5) return 'Доброй ночи';
-  if (h < 12) return 'Доброе утро';
-  if (h < 18) return 'Добрый день';
-  return 'Добрый вечер';
+function deckMode() {
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(DECK_MQ).matches;
 }
 
-function ringSVG(usedPct, hasPlan) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const value = hasPlan ? Math.min(1, Math.max(0, usedPct / 100)) : 0;
-  const dash = c * value;
-  const tone = usedPct >= 100 ? 'over' : usedPct >= 75 ? 'warn' : '';
-  return `<svg class="ring ${tone}" viewBox="0 0 128 128" role="img" aria-label="Потрачено ${Math.round(usedPct)}% дневного лимита">
-    <circle class="ring-bg" cx="64" cy="64" r="${r}" />
-    ${value > 0.002 ? `<circle class="ring-val" cx="64" cy="64" r="${r}" stroke-dasharray="${dash} ${c}" transform="rotate(-90 64 64)" />` : ''}
-    <text x="64" y="54" text-anchor="middle" dominant-baseline="central" class="ring-num">${Math.round(usedPct)}%</text>
-    <text x="64" y="74" text-anchor="middle" dominant-baseline="central" class="ring-cap">дня</text>
-  </svg>`;
-}
+// ── Баланс на счёте и веер карточек-конвертов ────────────────────────────────
 
-function heroHTML(S, dp) {
-  const today = new Date();
-  if (!dp.active) {
-    const upcoming = dp.upcoming;
-    const free = Math.max(0, dp.free);
-    const bagsIdle = bagTotals(S);
-    return `<section class="hero hero-idle">
-      <div class="hero-top">
-        <div class="hero-copy">
-          <div class="hero-head-row">
-            <span class="eyebrow">${upcoming ? 'Неделя ещё не началась' : 'Свободных денег пока нет'}</span>
-          </div>
-          <div class="hero-amount"><span>${upcoming ? fmt(free) : '0'}</span><small>₽</small></div>
-          <p class="hero-sub">${upcoming
-            ? `Доход на ${niceDate(dp.start)} откроет окно из 7 дней: свободные деньги поделятся по дням, начиная с этой даты.`
-            : bagsIdle.free > 0
-              ? `Свободных денег нет: всё на счёте уже в накоплениях и резерве платежей. Внеси доход или уменьши резерв — и деньги снова можно будет тратить.`
-              : 'Внеси зарплату — STASH отложит на платежи и цель, а остаток станет свободными деньгами и разделится на 7 дней с даты поступления.'}</p>
-        </div>
-        <div class="hero-actions">
-          <button class="btn primary lg" data-action="open-income">Внести зарплату</button>
-          ${upcoming ? `<span class="pill accent">старт ${niceDate(dp.start)}</span>` : ''}
-        </div>
-      </div>
-    </section>`;
-  }
-
-  const hasPlan = dp.todayPlan > 0 || dp.spentToday > 0;
-  const usedPct = dp.todayPlan > 0 ? (dp.spentToday / dp.todayPlan) * 100 : dp.spentToday > 0 ? 100 : 0;
-  const over = dp.spentToday > dp.todayPlan;
-  const left = Math.max(0, dp.todayPlan - dp.spentToday);
-  const sub = over
-    ? `Лимит ${rub(dp.todayPlan)} превышен на ${rub(dp.spentToday - dp.todayPlan)} — остаток свободных денег пересчитан.`
-    : dp.todayLeft > 0
-      ? `Лимит на сегодня — ${rub(dp.todayPlan)}. Потрачено ${rub(dp.spentToday)} из свободных ${rub(Math.max(0, dp.free))}.`
-      : `Лимит ${rub(dp.todayPlan)} на сегодня израсходован. Завтра — ${rub(dp.days.find(d => d.cmp === 1)?.plan || 0)}.`;
-  return `<section class="hero">
-    <div class="hero-top">
-      <div class="hero-copy">
-        <div class="hero-head-row">
-          <span class="eyebrow">Доступно сегодня</span>
-          <span class="hero-date">${today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-        </div>
-        <div class="hero-amount"><span>${fmt(left)}</span><small>₽</small></div>
-        <p class="hero-sub">${sub}</p>
-      </div>
-      <div class="hero-side">
-        ${ringSVG(usedPct, hasPlan)}
-        <div class="hero-today">
-          <span>Потрачено сегодня</span>
-          <b class="${over ? 'neg' : ''}">${rub(dp.spentToday)}</b>
-          <small>из ${rub(dp.todayPlan)}</small>
-        </div>
-      </div>
+function balanceHTML(S, dp) {
+  const bags = bagTotals(S);
+  const active = dp.active ? 'active' : dp.upcoming ? 'upcoming' : 'idle';
+  const items = [
+    {
+      tint: 'gold', action: 'open-daily', icon: 'sun', label: 'На сегодня', value: dp.active ? Math.max(0, dp.todayLeft) : 0,
+      note: !dp.active ? (dp.upcoming ? `старт ${niceDate(dp.start)}` : 'с даты дохода') : dp.spentToday > 0 ? `потрачено ${rub(dp.spentToday)}` : 'дневной лимит', pill: 'лимит',
+    },
+    {
+      tint: 'green', action: 'open-daily', icon: 'wallet', label: 'Свободно', value: Math.max(0, bags.free),
+      note: bags.free > 0 ? 'остаток недели' : 'свободного нет', pill: 'неделя',
+    },
+    {
+      tint: 'red', action: 'open-save', icon: 'piggy-bank', label: 'Копилка', value: Math.max(0, S.saved),
+      note: S.goal.target > 0 ? `цель ${fmt(S.goal.target)} ₽` : 'накопления', pill: `${Math.round(pct(S.saved, S.goal.target))}%`,
+    },
+    {
+      tint: 'ink', action: 'nav', view: 'plan', icon: 'repeat', label: 'Платежи', value: Math.max(0, bags.bills),
+      note: bags.bills > 0 ? 'резерв на платежи' : 'платежей нет', pill: 'резерв',
+    },
+  ];
+  const cards = items.map((it, i) => {
+    const pos = i === 0 ? ' is-active' : i === 1 ? ' is-next' : i === items.length - 1 ? ' is-prev' : '';
+    return `<button type="button" class="cc tint-${it.tint}${pos}" data-action="${it.action}"${it.view ? ` data-view="${it.view}"` : ''} data-deck-index="${i}" data-deck-label="${esc(it.label)}" data-deck-value="${esc(fmt(it.value))}" aria-label="${esc(it.label)}: ${rub(it.value)}">
+      <span class="cc-top"><span class="cc-brand">${icon(it.icon, { size: 14 })}<span>${esc(it.label)}</span></span><span class="cc-pill">${esc(it.pill)}</span></span>
+      <span class="cc-chip" aria-hidden="true"></span>
+      <span class="cc-nfc" aria-hidden="true">${icon('wifi', { size: 22 })}</span>
+      <span class="cc-foot"><b>${rub(it.value)}</b><small>${esc(it.note)}</small></span>
+    </button>`;
+  }).join('');
+  const mobile = deckMode();
+  const heroLabel = mobile ? items[0].label : 'Всего денег в банке';
+  const heroValue = mobile ? items[0].value : Math.max(0, S.bank);
+  return `<section class="acct" data-state="${active}" aria-label="Счёт">
+    <div class="acct-hero">
+      <span class="eyebrow acct-cap" id="acctCap">${esc(heroLabel)}</span>
+      <div class="acct-amount"><b id="acctAmount">${fmt(heroValue)}</b><small>₽</small></div>
     </div>
-    <div class="hero-progress"><i style="width:${Math.min(100, usedPct)}%" class="${over ? 'over' : usedPct >= 75 ? 'warn' : ''}"></i></div>
-    <div class="hero-foot">
-      <div class="hero-pills">
-        <span class="pill">${dp.daysLeft} ${daysWord(dp.daysLeft)} до конца недели</span>
-        <span class="pill">${niceDate(dp.start)} — ${niceDate(addDays(dp.end, -1))}</span>
-      </div>
-      <div class="hero-btns">
-        <button class="btn primary" data-action="open-daily">Внести итог дня</button>
-        <button class="btn" data-action="open-income">Доход</button>
-      </div>
+    <div class="acct-deck" id="acctDeck">
+      <div class="cc-row front" role="group" aria-roledescription="карусель" aria-label="Конверты счёта — листай свайпом">${cards}</div>
     </div>
   </section>`;
 }
 
-function dayStripHTML(dp) {
-  if (!dp.exists) {
-    return `<div class="empty compact"><span>После ввода зарплаты здесь появится план трат на 7 дней с даты поступления.</span></div>`;
+// Свайп-колода на телефоне: карточки лежат стопкой, активная сверху,
+// остальные выглядывают из-под неё. Свайп перекладывает карточку в конец стопки.
+export function bindDeck(rootEl) {
+  const stage = rootEl?.querySelector('.acct-deck .cc-row.front');
+  if (!stage) return;
+  const cards = [...stage.querySelectorAll('.cc')];
+  if (cards.length < 2) return;
+
+  const hero = rootEl.querySelector('.acct-hero');
+  const cap = rootEl.querySelector('#acctCap');
+  const amount = rootEl.querySelector('#acctAmount');
+  const mq = window.matchMedia(DECK_MQ);
+  const total = cards.length;
+  let active = 0;
+  let drag = null;
+  let suppressClick = false;
+  let clickTimer = 0;
+
+  const isDeck = () => mq.matches;
+  // Геометрия стопки: на сколько карточка поднята и уменьшена в зависимости от глубины.
+  const stackY = [0, -14, -26, -37];
+  const stackS = [1, 0.94, 0.88, 0.82];
+
+  function paintHero(animate) {
+    const card = cards[active];
+    if (!card || !cap || !amount) return;
+    cap.textContent = card.dataset.deckLabel || '';
+    amount.textContent = card.dataset.deckValue || '';
+    if (animate && hero) {
+      hero.classList.remove('hero-swap');
+      void hero.offsetWidth;
+      hero.classList.add('hero-swap');
+    }
   }
-  const cells = dp.days.map(d => {
-    const isToday = d.cmp === 0;
-    const isPast = d.cmp < 0;
-    const isFuture = d.cmp > 0;
-    // В ячейке — лимит этого дня. У прошедших дней это лимит, который был на тот
-    // момент: неистраченное переносилось дальше и поднимало лимит следующих дней,
-    // а перерасход — урезал. Потраченное показываем в подписи.
-    const over = (isPast || isToday) && d.spent > d.plan;
-    const used = isPast || isToday ? d.spent : 0;
-    const share = d.plan > 0 ? Math.min(100, (used / d.plan) * 100) : used > 0 ? 100 : 0;
-    const cls = ['day-cell', isToday ? 'today' : '', isPast ? 'past' : '', isFuture ? 'future' : '', over ? 'over' : ''].filter(Boolean).join(' ');
-    let caption;
-    if (isFuture) caption = 'план';
-    else if (over) caption = `перерасход ${fmt(d.spent - d.plan)} ₽`;
-    else if (isToday) caption = d.spent > 0 ? `потрачено ${fmt(d.spent)} ₽` : 'на сегодня';
-    else caption = d.spent > 0 ? `траты ${fmt(d.spent)} ₽` : 'без трат';
-    return `<div class="${cls}" title="${WEEKDAYS_SHORT[d.day.getDay()]}, ${niceDate(d.day)} · лимит ${fmt(d.plan)} ₽${isPast || isToday ? ` · потрачено ${fmt(d.spent)} ₽` : ''}">
-      <div class="day-top"><span class="day-name">${WEEKDAYS_SHORT[d.day.getDay()]}</span><span class="day-num">${d.day.getDate()}</span></div>
-      <span class="day-plan ${over ? 'neg' : ''}">${fmt(d.plan)} ₽</span>
-      <span class="day-track"><i style="width:${share}%" class="${over ? 'over' : ''}"></i></span>
-      <span class="day-cap">${caption}</span>
-      ${isToday ? '<span class="day-badge">сегодня</span>' : ''}
-    </div>`;
-  }).join('');
-  return `<div class="day-strip">${cells}</div>`;
+
+  function clearInline(card) {
+    card.style.transform = '';
+    card.style.zIndex = '';
+    card.style.filter = '';
+  }
+
+  function applyDeck(animateHero) {
+    const deck = isDeck();
+    cards.forEach((card, i) => {
+      const rel = ((i - active) % total + total) % total;
+      clearInline(card);
+      card.dataset.depth = String(rel);
+      card.classList.toggle('is-active', rel === 0);
+      card.classList.toggle('is-next', rel === 1);
+      card.classList.toggle('is-prev', rel === total - 1);
+      if (deck && rel !== 0) {
+        card.setAttribute('aria-hidden', 'true');
+        card.setAttribute('tabindex', '-1');
+      } else {
+        card.removeAttribute('aria-hidden');
+        card.removeAttribute('tabindex');
+      }
+    });
+    if (deck) paintHero(animateHero);
+  }
+
+  function setActive(next) {
+    active = ((next % total) + total) % total;
+    applyDeck(true);
+  }
+
+  function focusActive() {
+    const card = cards[active];
+    if (card && document.activeElement !== card) card.focus({ preventScroll: true });
+  }
+
+  applyDeck(false);
+
+  stage.addEventListener('pointerdown', e => {
+    if (!isDeck() || drag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    clearTimeout(clickTimer);
+    suppressClick = false;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, locked: false, captured: false };
+  });
+
+  stage.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.locked) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        drag = null;
+        return;
+      }
+      drag.locked = true;
+      stage.classList.add('is-dragging');
+      try {
+        stage.setPointerCapture(drag.id);
+        drag.captured = true;
+      } catch { /* старые браузеры без pointer capture */ }
+    }
+    e.preventDefault();
+    const width = stage.clientWidth || 320;
+    const max = width * 1.02;
+    const clamped = Math.max(-max, Math.min(max, dx));
+    drag.dx = clamped;
+    const frac = Math.min(1, Math.abs(clamped) / width);
+    const cur = cards[active];
+    const rels = cards.map((_, i) => ((i - active) % total + total) % total);
+    cards.forEach((card, i) => {
+      const rel = rels[i];
+      if (rel === 0) {
+        card.style.zIndex = '10';
+        card.style.transform = `translate3d(${clamped}px, ${Math.abs(clamped) * 0.04}px, 0) rotate(${(clamped / width) * 5}deg) scale(${1 - frac * 0.03})`;
+        return;
+      }
+      const shade = [1, 0.88, 0.78, 0.7];
+      if (clamped < 0) {
+        // Тянем влево: следующая карточка всплывает на место активной.
+        const d = Math.min(Math.max(1, rel), 3);
+        card.style.zIndex = String(9 - rel);
+        card.style.transform = `translate3d(0, ${stackY[d] + (stackY[d - 1] - stackY[d]) * frac}px, 0) scale(${stackS[d] + (stackS[d - 1] - stackS[d]) * frac})`;
+        card.style.filter = `brightness(${shade[d] + (shade[d - 1] - shade[d]) * frac}) saturate(${0.9 + 0.1 * frac})`;
+      } else {
+        // Тянем вправо: предыдущая карточка (самая дальняя) поднимается из стопки.
+        if (rel === total - 1) {
+          card.style.zIndex = '8';
+          card.style.transform = `translate3d(0, ${stackY[3] * (1 - frac)}px, 0) scale(${stackS[3] + (stackS[0] - stackS[3]) * frac})`;
+          card.style.filter = `brightness(${shade[3] + (shade[0] - shade[3]) * frac}) saturate(${0.86 + 0.14 * frac})`;
+        } else {
+          const d = Math.min(rel, 2);
+          card.style.zIndex = String(6 - rel);
+          card.style.transform = `translate3d(0, ${stackY[d] + (stackY[d + 1] - stackY[d]) * frac}px, 0) scale(${stackS[d] + (stackS[d + 1] - stackS[d]) * frac})`;
+          card.style.filter = `brightness(${shade[d] + (shade[d + 1] - shade[d]) * frac}) saturate(${0.95 - 0.05 * frac})`;
+        }
+      }
+    });
+  });
+
+  function endDrag(cancelled) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (d.captured) {
+      try { stage.releasePointerCapture(d.id); } catch { /* уже отпущен */ }
+    }
+    if (!d.locked) return;
+    stage.classList.remove('is-dragging');
+    if (cancelled) {
+      cards.forEach(clearInline);
+      return;
+    }
+    suppressClick = true;
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => { suppressClick = false; }, 500);
+    const width = stage.clientWidth || 320;
+    const threshold = Math.min(86, width * 0.2);
+    if (d.dx <= -threshold) setActive(active + 1);
+    else if (d.dx >= threshold) setActive(active - 1);
+    else cards.forEach(clearInline);
+  }
+
+  stage.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+  stage.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
+
+  stage.addEventListener('click', e => {
+    if (!suppressClick) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  stage.addEventListener('keydown', e => {
+    if (!isDeck()) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActive(active + (e.key === 'ArrowRight' ? 1 : -1));
+      focusActive();
+    }
+  });
 }
 
+// ── План по дням ────────────────────────────────────────────────────────────
+
+function dayHTML(d, idx) {
+  const isToday = d.cmp === 0;
+  const isPast = d.cmp < 0;
+  const over = (isPast || isToday) && d.spent > d.plan;
+  const used = isPast || isToday ? d.spent : 0;
+  const share = d.plan > 0 ? Math.min(100, (used / d.plan) * 100) : used > 0 ? 100 : 0;
+  const cls = ['dayc', `tint-${CARD_TINTS[idx % CARD_TINTS.length]}`, isToday ? 'today' : '', isPast ? 'past' : '', d.cmp > 0 ? 'future' : '', over ? 'over' : ''].filter(Boolean).join(' ');
+  let caption = 'план';
+  if (over) caption = `перерасход ${fmt(d.spent - d.plan)} ₽`;
+  else if (isToday) caption = d.spent > 0 ? `потрачено ${fmt(d.spent)} ₽` : 'на сегодня';
+  else if (isPast) caption = d.spent > 0 ? `траты ${fmt(d.spent)} ₽` : 'без трат';
+  const tip = `${WEEKDAYS_SHORT[d.day.getDay()]}, ${niceDate(d.day)} · лимит ${fmt(d.plan)} ₽${isPast || isToday ? ` · потрачено ${fmt(d.spent)} ₽` : ''}`;
+  return `<div class="${cls}"${isToday ? ' aria-current="date"' : ''} title="${tip}">
+    <div class="dayc-top"><span class="dayc-day">${isToday ? 'сегодня' : WEEKDAYS_SHORT[d.day.getDay()]}</span><span class="dayc-num">${d.day.getDate()}</span></div>
+    <span class="dayc-plan${over ? ' neg' : ''}">${rub(d.plan)}</span>
+    <span class="dayc-track" aria-hidden="true"><i style="width:${share}%"></i></span>
+    <span class="dayc-cap">${caption}</span>
+  </div>`;
+}
+
+function dayPlanHTML(dp) {
+  const head = `<div class="section-head">
+      <h2>План по дням</h2>
+    </div>`;
+  if (!dp.exists) {
+    return `<section class="sec">
+      ${head}
+      <div class="empty compact day-empty"><span>После ввода зарплаты здесь появится план трат на 7 дней с даты поступления.</span><button class="btn sm primary" data-action="open-income">Внести доход</button></div>
+    </section>`;
+  }
+  return `<section class="sec">
+    ${head}
+    <div class="day-deck">${dp.days.map(dayHTML).join('')}</div>
+  </section>`;
+}
+
+// ── Сводка недели ───────────────────────────────────────────────────────────
+
 function weekHTML(S, dp) {
-  const w = dp;
-  const has = w.exists;
-  const free = has ? Math.max(0, w.free) : 0;
-  const spent = has ? w.spent : 0;
+  const has = dp.exists;
+  const free = has ? Math.max(0, dp.free) : 0;
+  const spent = has ? dp.spent : 0;
   const pool = free + spent;
-  const perDay = has ? (w.active ? w.todayPlan : (w.days[0]?.plan || 0)) : 0;
+  const share = has ? pct(spent, pool) : 0;
+  const over = spent > pool && pool > 0;
+  const end = has ? niceDate(addDays(dp.end, -1)) : '';
+  const note = !has ? 'свободных денег пока нет'
+    : !pool ? 'свободных денег на этой неделе нет'
+      : over ? `Потрачено на ${rub(spent - pool)} больше доступного` : `${Math.round(share)}% доступных потрачено`;
   return `<section class="sec">
     <div class="section-head">
       <h2>Текущая неделя</h2>
-      <span class="hint">${has ? `${niceDate(w.start)} — ${niceDate(addDays(w.end, -1))}` : 'не начата'}</span>
     </div>
-    <div class="panel week-panel">
-      <div class="week-metrics">
-        <div class="metric-box accent"><span>Свободно</span><b>${rub(free)}</b></div>
-        <div class="metric-box"><span>Потрачено</span><b>${rub(spent)}</b></div>
-        <div class="metric-box"><span>На день</span><b>${rub(perDay)}</b></div>
+    <div class="wk">
+      <div class="wk-lead">
+        <span class="eyebrow">Остаток из доступных</span>
+        <div class="wk-free"><b>${rub(free)}</b>${pool > 0 ? `<small>из ${rub(pool)}</small>` : ''}</div>
       </div>
-      <div class="track"><i class="${spent > pool && pool > 0 ? 'over' : ''}" style="width:${has && pool ? pct(spent, pool) : 0}%"></i></div>
-      <div class="track-foot">
-        <span>${has && pool ? `${Math.round(pct(spent, pool))}% свободных денег недели потрачено` : has ? 'свободных денег на этой неделе нет' : 'ожидает доход'}</span>
-        <span>${has ? `До конца недели — ${niceDate(addDays(w.end, -1))}` : ''}</span>
+      <div class="wk-stats">
+        <div class="wk-stat"><span class="eyebrow">Потрачено</span><b>${rub(spent)}</b></div>
       </div>
-      <div class="day-strip-wrap">
-        <div class="strip-head"><span class="eyebrow">План по дням</span><span class="hint">${w.active ? `сегодня ${rub(w.todayPlan)} · осталось ${rub(w.todayLeft)}` : 'план на неделю'}</span></div>
-        ${dayStripHTML(w)}
-      </div>
+      <div class="wk-track" role="progressbar" aria-label="Потрачено из доступных" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share)}"><i class="${over ? 'over' : ''}" style="width:${share}%"></i></div>
+      <div class="wk-foot"><span>${note}</span><span>${has ? `До конца недели — ${end}` : ''}</span></div>
     </div>
   </section>`;
 }
 
-function quickDockHTML() {
+// ── Панель быстрых действий ─────────────────────────────────────────────────
+
+function quickBarHTML() {
   const items = [
-    { action: 'open-expense', icon: 'arrow-down-left', tone: 'expense', title: 'Записать расход', hint: 'Покупка или трата' },
-    { action: 'open-income', icon: 'wallet', tone: 'income', title: 'Внести доход', hint: 'Зарплата и поступления' },
-    { action: 'open-payment', icon: 'repeat', tone: 'bills', title: 'Регулярный платёж', hint: 'Добавить обязательство' },
-    { action: 'open-save', icon: 'piggy-bank', tone: 'savings', title: 'В накопления', hint: 'Пополнить цель' },
+    { action: 'open-expense', icon: 'arrow-down-left', title: 'Расход', hint: 'Покупка или трата' },
+    { action: 'open-income', icon: 'wallet', title: 'Доход', hint: 'Зарплата и поступления' },
+    { action: 'open-payment', icon: 'repeat', title: 'Платёж', hint: 'Регулярное обязательство' },
+    { action: 'open-save', icon: 'piggy-bank', title: 'Копилка', hint: 'Пополнить цель' },
   ];
-  return `<section class="sec">
-    <div class="section-head">
-      <h2>Быстрые действия</h2>
-      <span class="hint">один клик — и операция записана</span>
-    </div>
-    <div class="quick-dock">
-      <div class="quick-grid">
-        ${items.map(it => `<button class="quick-tile tone-${it.tone}" data-action="${it.action}">
-          <span class="quick-icon">${icon(it.icon, { size: 18 })}</span>
-          <span class="quick-text"><strong>${it.title}</strong><small>${it.hint}</small></span>
-        </button>`).join('')}
-      </div>
-    </div>
-  </section>`;
+  return `<div class="qa" role="group" aria-label="Быстрые действия">
+    ${items.map(it => `<button type="button" class="qa-btn" data-action="${it.action}" title="${it.hint}" aria-label="${it.title}: ${it.hint}">
+      <span class="qa-ico">${icon(it.icon, { size: 19 })}</span>
+      <span class="qa-label">${it.title}</span>
+    </button>`).join('')}
+  </div>`;
 }
 
-function dueNoticeHTML(S) {
+function dueLabel(S) {
   const plan = planBills(S, new Date());
   const due = plan.items.filter(x => x.dueThisWeek);
   if (!due.length) return '';
   const ready = due.filter(x => x.remaining === 0);
   const first = ready[0] || due[0];
-  return `<div class="due-note">
-    <span class="due-note-text"><b>${esc(first.name)}</b> · ${first.remaining === 0 ? `можно оплатить ${rub(first.amount)}` : `оплата ${niceDate(first.due)}, не хватает ${rub(first.remaining)}`}${due.length > 1 ? ` · ещё ${due.length - 1}` : ''}</span>
-    ${first.remaining === 0
-      ? `<button class="btn sm primary" data-action="pay-bill" data-id="${first.id}">Оплатить</button>`
-      : ''}
-    <button class="btn sm ghost" data-action="nav" data-view="plan">Платежи</button>
-  </div>`;
+  return first.remaining === 0
+    ? `${first.name}: можно оплатить ${rub(first.amount)}`
+    : `${first.name}: ${niceDate(first.due)}${due.length > 1 ? ` · ещё ${due.length - 1}` : ''}`;
 }
 
-export function txRow(t, withDelete = true) {
+// ── Строка операции (главная и история) ─────────────────────────────────────
+
+export function txRow(t, withDelete = true, { showDate = true } = {}) {
   const isIncome = t.type === 'income';
   const isSaving = t.type === 'allocation' && t.bucket === 'savings';
-  const isExpense = t.type === 'expense' || t.type === 'expense_correction';
   const isBill = t.type === 'bill_payment';
   const cat = isBill ? { icon: 'receipt', label: 'Платёж', tone: 'bills' } : isSaving ? category('savings') : t.type === 'income' ? category(t.category || 'salary') : category(t.category || 'other');
   const tone = isIncome ? 'income' : isSaving ? 'savings' : isBill ? 'bills' : 'expense';
-  const sign = isIncome || isSaving ? '+' : '−';
-  const amountCls = isIncome || isSaving ? 'pos' : '';
+  const plus = isIncome || isSaving;
+  const sign = plus ? '+' : '−';
   const title = t.note || cat.label || (isIncome ? 'Доход' : 'Расход');
-  const date = t.date ? new Date(`${t.date}T12:00:00`) : new Date();
-  const sub = `${niceDate(date)} · ${cat.label}`;
-  const canDelete = withDelete && !(isIncome) && t.type !== 'bill_payment' && !(t.category === 'savings' && t.type === 'allocation');
+  const date = t.date ? parseDate(t.date) : new Date();
+  const meta = [];
+  if (showDate) meta.push(niceDate(date));
+  if (cat.label && cat.label !== title) meta.push(cat.label);
+  const sub = meta.join(' · ');
+  const canDelete = withDelete && !isIncome && t.type !== 'bill_payment' && !(t.category === 'savings' && t.type === 'allocation');
   return `<div class="tx" data-tx-id="${t.id}">
-    <div class="tx-icon ${tone}">${icon(cat.icon, { size: 17 })}</div>
-    <div class="tx-main"><b>${esc(title)}</b><small>${sub}</small></div>
-    <span class="tx-amount ${amountCls}">${sign}${rub(t.amount)}</span>
+    <div class="tx-avatar ${tone}">
+      <span class="tx-ava-main">${icon(cat.icon, { size: 19 })}</span>
+      <span class="tx-ava-badge${plus ? '' : ' out'}" aria-hidden="true">${icon('arrow-down-left', { size: 10, strokeWidth: 2.6 })}</span>
+    </div>
+    <div class="tx-main"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+    <span class="tx-amount${plus ? ' pos' : ''}">${sign}${rub(t.amount)}</span>
     ${canDelete ? `<button class="icon-btn danger tx-del" data-action="delete-tx" data-id="${t.id}" aria-label="Удалить операцию" title="Удалить операцию">${icon('trash-2', { size: 15 })}</button>` : `<span class="tx-del-space"></span>`}
   </div>`;
 }
+
+// ── Вторая колонка ──────────────────────────────────────────────────────────
 
 function etaLabel(weeks) {
   if (weeks < 9) return `${weeks} нед.`;
@@ -236,10 +381,26 @@ function etaLabel(weeks) {
   return rem ? `${years} г. ${rem} мес.` : `${years} г.`;
 }
 
-function sideHTML(S, dp) {
+function sideHTML(S) {
   const gs = goalStats(S);
   const bags = bagTotals(S);
   const overBag = bags.free < 0;
+  const freePart = Math.max(0, bags.free);
+  const savedPart = Math.max(0, bags.saved);
+  const billsPart = Math.max(0, bags.bills);
+  const partsTotal = freePart + savedPart + billsPart;
+  // Целые доли, которые в сумме дают ровно 100%: остаток от округления уходит
+  // частям с самой большой дробной частью.
+  const [freePct, savedPct, billsPct] = (() => {
+    if (partsTotal <= 0) return [0, 0, 0];
+    const raw = [freePart, savedPart, billsPart].map(v => (v / partsTotal) * 100);
+    const out = raw.map(Math.floor);
+    let left = 100 - out.reduce((a, b) => a + b, 0);
+    raw.map((v, i) => ({ i, frac: v - out[i] }))
+      .sort((a, b) => b.frac - a.frac)
+      .forEach(({ i }) => { if (left > 0) { out[i] += 1; left -= 1; } });
+    return out;
+  })();
   const forecast = gs.done
     ? 'Цель уже достигнута'
     : gs.forecastDate
@@ -264,13 +425,34 @@ function sideHTML(S, dp) {
 
     <section class="panel money-card">
       <div class="panel-head">
-        <div class="panel-title"><h3>Твои деньги</h3></div>
+        <div class="panel-title money-title">
+          <h3>Твои деньги</h3>
+          <small>Из чего складывается сумма в банке</small>
+        </div>
       </div>
-      <div class="balance-row"><span>В банке</span><b>${rub(S.bank)}</b></div>
-      <div class="balance-row"><span>Накопления</span><b class="savings-c">${rub(S.saved)}</b></div>
-      <div class="balance-row"><span>Резерв платежей</span><b class="bill-c">${rub(bags.bills)}</b></div>
-      <div class="balance-row total"><span>Свободно · остаток недели</span><b class="${overBag ? 'neg' : 'pos'}">${bags.free < 0 ? `−${rub(-bags.free)}` : rub(bags.free)}</b></div>
-      ${overBag ? `<p class="warn-note">${icon('triangle-alert', { size: 14 })}<span>Назначено больше, чем есть на счёте. Пополни баланс в настройках или уменьши цель.</span></p>` : `<p class="muted">Свободные деньги — это и есть остаток недели: в банке минус накопления и резерв платежей. Они делятся по дням, и их можно тратить, не задевая платежи и цель.${dp.free > 0 ? ` Сейчас это ${rub(dp.todayPlan > 0 ? dp.todayPlan : Math.floor(dp.free / 7))} в день.` : ''}</p>`}
+      ${partsTotal > 0 ? `<div class="money-bar" role="img" aria-label="Свободно ${freePct}%, накопления ${savedPct}%, резерв платежей ${billsPct}%">
+        ${freePart > 0 ? `<i class="money-seg free" style="flex:${freePart} 1 0"></i>` : ''}
+        ${savedPart > 0 ? `<i class="money-seg savings" style="flex:${savedPart} 1 0"></i>` : ''}
+        ${billsPart > 0 ? `<i class="money-seg bills" style="flex:${billsPart} 1 0"></i>` : ''}
+      </div>` : `<div class="money-bar empty" aria-hidden="true"></div>`}
+      <div class="money-rows">
+        <div class="money-row${overBag ? ' neg' : ''}">
+          <span class="money-key"><i class="money-dot free"></i>Свободно на неделю</span>
+          <b>${overBag ? `−${rub(-bags.free)}` : rub(bags.free)}</b>
+          <em>${overBag ? '—' : `${freePct}%`}</em>
+        </div>
+        <div class="money-row">
+          <span class="money-key"><i class="money-dot savings"></i>Накопления</span>
+          <b class="savings-c">${rub(bags.saved)}</b>
+          <em>${savedPct}%</em>
+        </div>
+        <div class="money-row">
+          <span class="money-key"><i class="money-dot bills"></i>Резерв платежей</span>
+          <b class="bill-c">${rub(bags.bills)}</b>
+          <em>${billsPct}%</em>
+        </div>
+      </div>
+      ${overBag ? `<p class="warn-note">${icon('triangle-alert', { size: 14 })}<span>Назначено больше, чем есть на счёте. Пополни баланс в настройках или уменьши цель.</span></p>` : `<p class="money-note">Свободные деньги — остаток недели: их можно тратить, не задевая накопления и платежи.</p>`}
     </section>
   </aside>`;
 }
@@ -279,20 +461,15 @@ export function renderHome() {
   const S = getState();
   const now = new Date();
   const dp = computeDailyPlan(S, now);
-  return `<div class="page-head">
-      <div class="page-title">
-        <span class="eyebrow">${greeting(now)} · ${now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-        <h1>Обзор</h1>
-      </div>
-    </div>
-    <div class="layout">
+  const dueText = dueLabel(S);
+  return `<div class="layout">
       <main class="col">
-        ${heroHTML(S, dp)}
-        ${dueNoticeHTML(S)}
-        ${weekHTML(S, dp)}
-        ${quickDockHTML()}
+        ${balanceHTML(S, dp)}
+        ${quickBarHTML()}
+        ${dayPlanHTML(dp)}
+        ${dueText ? `<p class="due-line">${icon('receipt', { size: 13 })}<span>${esc(dueText)}</span><button type="button" class="link-btn" data-action="nav" data-view="plan">Платежи</button></p>` : ''}
+        ${dp.exists ? weekHTML(S, dp) : ''}
       </main>
-      ${sideHTML(S, dp)}
+      ${sideHTML(S)}
     </div>`;
 }
-

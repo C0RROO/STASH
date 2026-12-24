@@ -12,37 +12,64 @@ const GOOGLE_G = `<svg class="g-ico" viewBox="0 0 48 48" width="18" height="18" 
   <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
 </svg>`;
 
+const WEEK_BARS = [0.38, 0.62, 0.48, 0.86, 0.56, 0.72, 0.44];
+
 export function gateHTML() {
   return `<div class="gate" id="gate" data-stage="loading">
-    <div class="gate-bg" aria-hidden="true"><i class="gate-glow g1"></i><i class="gate-glow g2"></i></div>
+    <div class="gate-bg" aria-hidden="true">
+      <i class="gate-aurora a1"></i>
+      <i class="gate-aurora a2"></i>
+      <i class="gate-aurora a3"></i>
+      <i class="gate-grid"></i>
+      <i class="gate-beam"></i>
+    </div>
 
     <section class="gate-stage gate-loading" aria-label="Загрузка">
-      <div class="gate-logo-wrap load-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="132"></div>
+      <div class="gate-logo-wrap load-logo">
+        <span class="gate-logo-ring" aria-hidden="true"></span>
+        <img class="gate-logo" src="${logoUrl}" alt="" width="118" height="118">
+      </div>
       <div class="gate-brand">ST<span>A</span>SH</div>
       <div class="gate-loader"><i></i><i></i><i></i></div>
     </section>
 
     <section class="gate-stage gate-login" aria-label="Вход">
-      <div class="gate-card">
-        <div class="gate-logo-wrap card-logo"><img class="gate-logo" src="${logoUrl}" alt="" width="132" height="132"></div>
-        <div class="gate-brand">ST<span>A</span>SH</div>
-        <h1 class="gate-title">Твои деньги. Твои правила.</h1>
-        <p class="gate-lead">STASH отложит на платежи и цель, а остальное сделает свободными деньгами и разделит по дням — чтобы было видно, сколько можно тратить.</p>
+      <div class="gate-shell">
+        <div class="gate-hero">
+          <div class="gate-logo-wrap hero-logo">
+            <span class="gate-logo-ring" aria-hidden="true"></span>
+            <img class="gate-logo" src="${logoUrl}" alt="" width="110" height="110">
+          </div>
+          <div class="gate-brand">ST<span>A</span>SH</div>
+          <h1 class="gate-title">Твои деньги.<br><em>Твои правила.</em></h1>
+          <p class="gate-lead">STASH отложит на платежи и цель, а остальное сделает свободными деньгами и разделит по дням — чтобы было видно, сколько можно тратить.</p>
+        </div>
+
+        <div class="gate-week" aria-hidden="true">
+          <span class="gate-week-label">7 дней · свободные деньги</span>
+          <span class="gate-week-bars">
+            ${WEEK_BARS.map((h, i) => `<i style="--h:${h};--i:${i}"></i>`).join('')}
+          </span>
+        </div>
+
         <ul class="gate-feats">
-          <li><b>Раскладывает зарплату</b><small>платежи · накопления · свободные деньги</small></li>
-          <li><b>Делит платежи по неделям</b><small>каждый — частями до оплаты</small></li>
-          <li><b>Делит свободные деньги по дням</b><small>их можно тратить, не задевая платежи</small></li>
+          <li>${icon('wallet', { size: 17 })}<span><b>Раскладывает зарплату</b><small>платежи · накопления · свободные деньги</small></span></li>
+          <li>${icon('repeat', { size: 17 })}<span><b>Делит платежи по неделям</b><small>каждый — частями до оплаты</small></span></li>
+          <li>${icon('sparkles', { size: 17 })}<span><b>Делит свободные деньги по дням</b><small>их можно тратить, не задевая платежи</small></span></li>
         </ul>
-        <button type="button" class="btn-google" data-action="google-signin" id="googleSignIn">
-          ${GOOGLE_G}<span>Войти через Google</span>
-        </button>
-        <p class="gate-error" id="gateError" role="alert"></p>
-        <p class="gate-note">${icon('shield-check', { size: 13 })}<span>Бюджет хранится в твоём аккаунте Google и синхронизируется между устройствами. В браузере ничего не сохраняется.</span></p>
+
+        <div class="gate-cta">
+          <button type="button" class="btn-google" data-action="google-signin" id="googleSignIn">
+            ${GOOGLE_G}<span>Войти через Google</span>
+          </button>
+          <p class="gate-error" id="gateError" role="alert"></p>
+          <p class="gate-note">${icon('shield-check', { size: 13 })}<span>Бюджет хранится в твоём аккаунте Google и синхронизируется между устройствами. Вход запоминается на этом устройстве.</span></p>
+        </div>
       </div>
     </section>
 
     <section class="gate-stage gate-error" aria-label="Ошибка">
-      <div class="gate-logo-wrap small"><img class="gate-logo" src="${logoUrl}" alt="" width="88" height="88"></div>
+      <div class="gate-logo-wrap small"><img class="gate-logo" src="${logoUrl}" alt="" width="84" height="84"></div>
       <div class="gate-brand sm">ST<span>A</span>SH</div>
       <p class="gate-error big" id="gateFatal"></p>
       <div class="gate-actions">
@@ -92,8 +119,8 @@ export function setGateStage(stage) {
 export function setGateError(message) {
   const el = document.getElementById('gateError');
   if (el) el.textContent = message || '';
-  const card = document.querySelector('.gate-card');
-  if (card) card.classList.toggle('has-error', Boolean(message));
+  const shell = document.querySelector('.gate-shell');
+  if (shell) shell.classList.toggle('has-error', Boolean(message));
 }
 
 export function setGateFatal(message) {

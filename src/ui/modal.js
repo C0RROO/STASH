@@ -41,6 +41,7 @@ export function open({ title, eyebrow = '', body = '', variant = '', onClose: cb
   wrap.querySelector('#modalBody').innerHTML = body;
   wrap.classList.add('open');
   document.body.classList.add('modal-open');
+  wrap.querySelector('#modalBody').scrollTop = 0;
   modal.scrollTop = 0;
   requestAnimationFrame(() => modal.focus({ preventScroll: true }));
 }

@@ -16,7 +16,6 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, category } from './catalog.js';
 import { toast } from './toast.js';
 import { playSound } from './sound.js';
 import { confetti, floatText, prefersReducedMotion } from './effects.js';
-import { canPromptInstall, promptInstall, installHint, isStandalone, onInstallChange } from '../pwa.js';
 
 let pendingIncome = null;
 let confirmAction = null;
@@ -296,6 +295,7 @@ function renderDistribution() {
     openIncome({ amount: p.amount });
   });
   document.getElementById('distConfirm')?.addEventListener('click', confirmDistribution);
+  body.scrollTop = 0;
   const root = document.querySelector('.modal');
   if (root) root.scrollTop = 0;
 }
@@ -796,11 +796,18 @@ export function openSave() {
 
 // ── Настройки ───────────────────────────────────────────────────────────────
 
-function switchHTML(id, label, desc, on) {
+function switchHTML(id, label, on) {
   return `<div class="setting-row">
-    <div class="setting-text"><b>${label}</b><small>${desc}</small></div>
+    <div class="setting-text"><b>${label}</b></div>
     <button type="button" class="switch${on ? ' on' : ''}" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}"><i></i></button>
   </div>`;
+}
+
+function helpHTML(label, text, { up = false } = {}) {
+  return `<details class="settings-help${up ? ' up' : ''}">
+    <summary aria-label="Подсказка: ${label}" title="Подсказка">?</summary>
+    <div class="settings-help-text">${text}</div>
+  </details>`;
 }
 
 export function openSettings() {
@@ -808,51 +815,55 @@ export function openSettings() {
   open({
     title: 'Настройки', eyebrow: 'STASH', variant: 'settings',
     body: `
-      <div class="settings-group">
-        <div class="settings-title">${icon('sliders-horizontal', { size: 13 })} Интерфейс</div>
-        <div class="setting-row">
-          <div class="setting-text"><b>Тема</b><small>Тёмная или светлая</small></div>
-          <div class="segmented" id="setTheme" role="group" aria-label="Тема">
-            <button type="button" data-theme="dark" class="${S.settings.theme !== 'light' ? 'active' : ''}">Тёмная</button>
-            <button type="button" data-theme="light" class="${S.settings.theme === 'light' ? 'active' : ''}">Светлая</button>
+      <div class="settings-stack">
+        <section class="settings-group">
+          <div class="settings-head">
+            <h3 class="settings-title">Интерфейс</h3>
+            ${helpHTML('Интерфейс', 'Тема — тёмная или светлая. Звуки — мягкие отклики на действия. Эффекты — конфетти, свечение и анимации.')}
           </div>
-        </div>
-        ${switchHTML('setSound', 'Звуки', 'Мягкие отклики на действия', S.settings.sound !== false)}
-        ${switchHTML('setEffects', 'Эффекты', 'Конфетти, свечение и анимации', S.settings.effects !== false)}
-      </div>
+          <div class="setting-row">
+            <div class="setting-text"><b>Тема</b></div>
+            <div class="segmented" id="setTheme" role="group" aria-label="Тема">
+              <button type="button" data-theme="dark" class="${S.settings.theme !== 'light' ? 'active' : ''}">Тёмная</button>
+              <button type="button" data-theme="light" class="${S.settings.theme === 'light' ? 'active' : ''}">Светлая</button>
+            </div>
+          </div>
+          ${switchHTML('setSound', 'Звуки', S.settings.sound !== false)}
+          ${switchHTML('setEffects', 'Эффекты', S.settings.effects !== false)}
+        </section>
 
-      <div class="settings-group">
-        <div class="settings-title">${icon('wallet', { size: 13 })} Баланс</div>
-        <div class="field"><label for="editBal">Сколько денег сейчас на счёте, ₽</label>
-          <div class="input-money"><input id="editBal" type="number" inputmode="numeric" min="0" step="1" value="${S.bank}"><span>₽</span></div>
-        </div>
-        <button class="btn block" type="button" id="saveBalanceBtn">Сохранить баланс</button>
-        <p class="muted">Меняй, если сверился с банком. Накопления и резерв платежей при этом не сбрасываются.</p>
-      </div>
+        <section class="settings-group">
+          <div class="settings-head">
+            <h3 class="settings-title">Баланс</h3>
+            ${helpHTML('Баланс', 'Меняй, если сверился с банком. Накопления и резерв платежей при этом не сбрасываются.')}
+          </div>
+          <div class="field"><label for="editBal">Сколько денег сейчас на счёте, ₽</label>
+            <div class="input-money"><input id="editBal" type="number" inputmode="numeric" min="0" step="1" value="${S.bank}"><span>₽</span></div>
+          </div>
+          <button class="btn block" type="button" id="saveBalanceBtn">Сохранить баланс</button>
+        </section>
 
-      <div class="settings-group">
-        <div class="settings-title">${icon('shield-check', { size: 13 })} Аккаунт</div>
-        <p class="muted">Бюджет хранится в облаке и привязан к аккаунту Google. В этом браузере данные не сохраняются — на другом устройстве просто войди тем же аккаунтом.</p>
-        <button class="btn block" type="button" id="signOutBtn">Выйти из аккаунта</button>
+        <section class="settings-group">
+          <div class="settings-head">
+            <h3 class="settings-title">Данные</h3>
+            ${helpHTML('Данные', 'Резервная копия — на случай, если захочешь сохранить историю отдельным файлом. Бюджет хранится в облаке и привязан к аккаунту Google: на другом устройстве просто войди тем же аккаунтом.', { up: true })}
+          </div>
+          <div class="btn-row">
+            <button class="btn" type="button" id="exportBtn">Скачать копию</button>
+            <button class="btn" type="button" id="importBtn">Загрузить копию</button>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+          </div>
+          <button class="btn danger block" type="button" id="resetBtn">Сбросить все данные</button>
+        </section>
       </div>
-
-      <div class="settings-group">
-        <div class="settings-title">${icon('layers', { size: 13 })} Данные</div>
-        <p class="muted">Резервная копия — на случай, если захочешь сохранить историю отдельным файлом.</p>
-        <div class="btn-row">
-          <button class="btn" type="button" id="exportBtn">Скачать копию</button>
-          <button class="btn" type="button" id="importBtn">Загрузить копию</button>
-          <input type="file" id="importFile" accept="application/json,.json" hidden>
-        </div>
-        <button class="btn danger block" type="button" id="resetBtn">Сбросить все данные</button>
-      </div>
-
-      <div class="settings-group">
-        <div class="settings-title">${icon('smartphone', { size: 13 })} Приложение</div>
-        <p class="muted" id="installHint">${esc(installHint())}</p>
-        <button class="btn primary block" type="button" id="installBtn" ${canPromptInstall() ? '' : 'hidden'}>${icon('download', { size: 15 })} Установить на телефон</button>
-      </div>`,
+      <button class="settings-signout" type="button" id="signOutBtn">Выйти из аккаунта</button>`,
   });
+
+  // Открыта подсказка одного раздела — остальные закрываем.
+  const helps = [...document.querySelectorAll('.settings-help')];
+  helps.forEach(d => d.addEventListener('toggle', () => {
+    if (d.open) helps.forEach(other => { if (other !== d) other.open = false; });
+  }));
 
 
   const toggle = (id, key) => {
@@ -932,32 +943,21 @@ export function openSettings() {
     document.dispatchEvent(new CustomEvent('stash:signout'));
   });
 
-  const installBtn = document.getElementById('installBtn');
-  const installHintEl = document.getElementById('installHint');
-  const paintInstall = () => {
-    if (installBtn) installBtn.hidden = !canPromptInstall() || isStandalone();
-    if (installHintEl) installHintEl.textContent = installHint();
-  };
-  const offInstall = onInstallChange(paintInstall);
-  installBtn?.addEventListener('click', async () => {
-    const res = await promptInstall();
-    paintInstall();
-    if (res === 'accepted') { playSound('success'); toast('STASH добавлен на рабочий экран'); }
-    else if (res === 'dismissed') toast('Установку можно повторить позже');
-  });
-  // Подписка на beforeinstallprompt живёт только пока открыто окно настроек.
-  document.addEventListener('stash:modal-close', () => offInstall(), { once: true });
-
   document.getElementById('resetBtn')?.addEventListener('click', () => {
     confirmDialog({
       title: 'Сбросить все данные?', text: 'Операции, платежи, накопления и настройки будут удалены и в облаке, и здесь. Отменить это действие нельзя.',
       confirmLabel: 'Удалить всё', danger: true,
-      onConfirm: () => {
+      onConfirm: async () => {
         close();
-        reset();
+        const ok = await reset();
+        if (!ok) {
+          playSound('error');
+          toast('Не удалось сбросить данные в облаке — проверь связь и попробуй ещё раз', { type: 'error' });
+          return;
+        }
         toast('Данные сброшены');
         // После перезагрузки облако вернёт пустое состояние и откроется знакомство.
-        setTimeout(() => window.location.reload(), 500);
+        setTimeout(() => window.location.reload(), 250);
       },
     });
   });

@@ -1,31 +1,48 @@
-// Экран «План»: цель, регулярные платежи с недельными взносами,
-// график взносов на 4 недели и правила распределения.
+// Экран «План»: цель, регулярные платежи с недельными взносами и
+// график взносов на 4 недели.
 
 import { getState } from '../state/store.js';
-import { planBills, goalStats, buildForecast, bagTotals, weekInfo } from '../core/finance.js';
+import { planBills, goalStats, buildForecast, bagTotals } from '../core/finance.js';
 import { rub, fmt, pct } from '../core/money.js';
-import { niceDate, addDays } from '../core/dates.js';
+import { niceDate, addDays, plural } from '../core/dates.js';
 import { icon } from '../ui/icons.js';
 import { esc } from '../ui/html.js';
 
-function goalPanel(S) {
+function goalSection(S) {
   const gs = goalStats(S);
   const deadline = S.goal.months ? `Срок по плану: ${S.goal.months} мес.` : 'Без срока';
-  return `<section class="panel goal-plan">
-    <div class="panel-head">
-      <div class="panel-title"><h3>${esc(S.goal.name)}</h3></div>
-      <div class="head-actions"><button class="btn sm" data-action="open-goal">Изменить</button><button class="btn sm primary" data-action="open-save">Пополнить</button></div>
+  const progress = Math.min(100, Math.max(0, gs.progress));
+  const percent = Math.round(gs.progress);
+  const needValue = gs.done || !gs.required ? '—' : rub(gs.required);
+  const needSub = gs.done ? 'цель уже достигнута' : gs.required > 0 ? 'чтобы успеть к сроку' : 'срок не задан';
+  const forecastSub = gs.done
+    ? 'можно ставить новую цель'
+    : gs.etaWeeks
+      ? `через ${gs.etaWeeks} нед.${gs.actualWeekly ? ` · темп ${rub(gs.actualWeekly)}/нед.` : ''}`
+      : 'пополни цель для прогноза';
+  return `<section class="panel plan-goal">
+    <div class="plan-goal-top">
+      <div class="plan-goal-title">
+        <span class="eyebrow">Накопительная цель</span>
+        <h2>${esc(S.goal.name)}</h2>
+      </div>
+      <div class="head-actions">
+        <button class="btn sm ghost" data-action="open-goal">Изменить</button>
+        <button class="btn sm primary" data-action="open-save">${icon('plus', { size: 14 })}Пополнить</button>
+      </div>
     </div>
     <div class="goal-hero">
-      <div class="goal-big"><span>${fmt(S.saved)}</span><small>₽ из ${rub(S.goal.target)}</small></div>
-      <span class="pill savings">${Math.round(gs.progress)}% накоплено</span>
+      <div class="goal-sum">
+        <div class="goal-big"><span>${fmt(S.saved)}</span><small>₽</small></div>
+        <span class="goal-target">из ${rub(S.goal.target)}</span>
+      </div>
+      <div class="goal-rate"><b>${percent}%</b><span>накоплено</span></div>
     </div>
-    <div class="track thick"><i class="savings" style="width:${gs.progress}%"></i></div>
-    <div class="goal-grid">
-      <div class="goal-cell"><span class="eyebrow">Осталось</span><b>${gs.done ? '0 ₽' : rub(gs.left)}</b><small>${deadline}</small></div>
-      <div class="goal-cell"><span class="eyebrow">Нужно в неделю</span><b>${gs.done ? '—' : rub(gs.required)}</b><small>чтобы успеть к сроку</small></div>
-      <div class="goal-cell"><span class="eyebrow">Фактически в неделю</span><b>${gs.actualWeekly ? rub(gs.actualWeekly) : '—'}</b><small>по истории пополнений</small></div>
-      <div class="goal-cell"><span class="eyebrow">Прогноз достижения</span><b>${gs.done ? 'Цель достигнута' : gs.forecastDate ? niceDate(gs.forecastDate) : 'Мало данных'}</b><small>${gs.done ? 'можно ставить новую цель' : gs.etaWeeks ? `через ${gs.etaWeeks} нед.` : 'пополни цель для прогноза'}</small></div>
+    <div class="goal-progress" role="progressbar" aria-label="Прогресс цели" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${progress}%"></i></div>
+    <div class="goal-metrics">
+      <div class="goal-metric"><span class="eyebrow">Осталось</span><b>${gs.done ? '0 ₽' : rub(gs.left)}</b><small>${deadline}</small></div>
+      <div class="goal-metric"><span class="eyebrow">Нужно в неделю</span><b>${needValue}</b><small>${needSub}</small></div>
+      <div class="goal-metric"><span class="eyebrow">Прогноз достижения</span><b>${gs.done ? 'Цель достигнута' : gs.forecastDate ? niceDate(gs.forecastDate) : 'Мало данных'}</b><small>${forecastSub}</small></div>
     </div>
   </section>`;
 }
@@ -34,24 +51,32 @@ function paymentRow(item) {
   const p = Math.round(pct(item.reserved, item.amount));
   const fully = item.remaining === 0;
   const short = item.dueThisWeek && !fully;
-  return `<div class="pay-row">
-    <div class="pay-main">
-      <div class="pay-title"><b>${esc(item.name)}</b>
-        <span class="pill ${item.priority === 'required' ? 'subtle' : 'bills'}">${item.priority === 'required' ? 'обязательный' : 'гибкий'}</span>
-        ${short ? '<span class="pill expense">нужно оплатить</span>' : ''}
+  return `<div class="pay-row${short ? ' is-due' : ''}">
+    <div class="pay-top">
+      <span class="pay-glyph" aria-hidden="true">${icon('repeat', { size: 16 })}</span>
+      <div class="pay-main">
+        <div class="pay-title">
+          <b>${esc(item.name)}</b>
+          <span class="pay-tag">${item.priority === 'required' ? 'обязательный' : 'гибкий'}</span>
+          ${short ? '<span class="pay-tag expense">нужно оплатить</span>' : ''}
+        </div>
+        <span class="pay-sub">${item.overdue ? `Срок прошёл ${niceDate(item.due)}` : `Оплата ${niceDate(item.due)} · через ${item.weeksLeft} нед.`}</span>
       </div>
-      <small class="pay-sub">Оплата ${niceDate(item.due)} · ${item.overdue ? 'срок прошёл' : `через ${item.weeksLeft} нед.`}</small>
-      <div class="track thin"><i class="${fully ? 'savings' : 'warn'}" style="width:${p}%"></i></div>
-      <div class="pay-meta">
-        <span>Отложено ${fmt(item.reserved)} из ${fmt(item.amount)} ₽</span>
-        <span>${item.need > 0 ? `Взнос на этой неделе: ${rub(item.need)}` : fully ? 'Полностью отложено' : ''}</span>
-      </div>
-    </div>
-    <div class="pay-side">
       <b class="num pay-amount">${rub(item.amount)}</b>
+    </div>
+    <div class="pay-progress">
+      <div class="track thin"><i class="bills" style="width:${Math.min(100, Math.max(0, p))}%"></i></div>
+      <span class="pay-pct">${p}%</span>
+    </div>
+    <div class="pay-foot">
+      <div class="pay-meta">
+        <span>Отложено <b>${fmt(item.reserved)}</b> из <b>${fmt(item.amount)} ₽</b></span>
+        ${item.need > 0 ? `<span>Взнос на неделе <b>${rub(item.need)}</b></span>` : fully ? '<span>Полностью отложено</span>' : ''}
+      </div>
       <div class="pay-btns">
-        ${item.dueThisWeek ? `<button class="btn sm ${fully ? 'primary' : ''}" data-action="pay-bill" data-id="${item.id}" ${fully ? '' : 'disabled'} title="${fully ? 'Списать платёж со счёта' : `Не хватает ${rub(item.remaining)}`}">${fully ? 'Оплатить' : `Не хватает ${rub(item.remaining)}`}</button>` : ''}
-        <button class="icon-btn danger" data-action="remove-payment" data-id="${item.id}" aria-label="Удалить платёж ${esc(item.name)}" title="Удалить платёж">${icon('trash-2', { size: 15 })}</button>
+        ${short ? `<span class="pay-short">Не хватает ${rub(item.remaining)}</span>` : ''}
+        ${item.dueThisWeek && fully ? `<button class="btn sm primary" data-action="pay-bill" data-id="${item.id}" title="Списать платёж со счёта">Оплатить</button>` : ''}
+        <button class="icon-btn danger pay-del" data-action="remove-payment" data-id="${item.id}" aria-label="Удалить платёж ${esc(item.name)}" title="Удалить платёж">${icon('trash-2', { size: 15 })}</button>
       </div>
     </div>
   </div>`;
@@ -74,12 +99,12 @@ function forecastHTML(S) {
       <div class="fc-name"><b>Всего отложить</b><small>взносы на все платежи</small></div>
       ${fc.totals.map((v, i) => `<div class="fc-cell${i === 0 ? ' current' : ''}"><b class="num">${fmt(v)} ₽</b></div>`).join('')}
     </div>`;
-  return `<section class="panel forecast-panel">
-    <div class="panel-head">
-      <div class="panel-title"><h3>График взносов на 4 недели</h3></div>
-      <span class="hint">каждую неделю — часть суммы</span>
+  return `<section class="panel sec plan-forecast">
+    <div class="section-head">
+      <h2>График взносов на 4 недели</h2>
+      <span class="plan-hint">каждую неделю — часть суммы</span>
     </div>
-    <p class="muted forecast-note">STASH делит каждый платёж на равные части до даты оплаты. Откладывай эти суммы вместе с зарплатой — и к сроку накопится ровно столько, сколько нужно.</p>
+    <p class="muted forecast-note">STASH делит каждый платёж на равные части до даты оплаты — откладывай эту сумму каждую неделю.</p>
     <div class="fc-scroll"><div class="fc-grid">
       <div class="fc-row head"><div class="fc-name head"><span class="eyebrow">Платёж</span></div>${header}</div>
       ${rows}
@@ -93,80 +118,29 @@ export function renderPlan() {
   const now = new Date();
   const plan = planBills(S, now);
   const bags = bagTotals(S);
-  const week = weekInfo(S, now);
-  const last = S.lastDistribution;
 
   const paymentsList = plan.items.length
     ? plan.items.map(paymentRow).join('')
-    : `<div class="empty"><span>Регулярных платежей пока нет.<br>Добавь аренду, кредит, интернет или подписки — STASH разложит их на недельные взносы.</span><button class="btn sm primary" data-action="open-payment">Добавить платёж</button></div>`;
+    : `<div class="empty plan-empty"><span>Регулярных платежей пока нет.<br>Добавь аренду, кредит, интернет или подписки — STASH разложит их на недельные взносы.</span><button class="btn sm primary" data-action="open-payment">Добавить платёж</button></div>`;
 
-  const lastHTML = last ? `
-    <div class="balance-row"><span>Поступление</span><b>${rub(last.income)}</b></div>
-    <div class="balance-row"><span>В накопления</span><b class="savings-c">${rub(last.savings)}</b></div>
-    <div class="balance-row"><span>На платежи</span><b class="bill-c">${rub(last.bills)}</b></div>
-    <div class="balance-row"><span>На жизнь</span><b>${rub(last.main)}</b></div>
-    ${last.freeBefore > 0 ? `<div class="balance-row"><span>Было свободно на счёте</span><b>+${rub(last.freeBefore)}</b></div>` : ''}
-    <div class="balance-row total"><span>Свободно после дохода</span><b>${rub(last.freeAfter ?? last.main)}</b></div>
-    <div class="balance-row"><span>Лимит на день</span><b>${rub(last.daily || 0)}</b></div>
-    ${last.lines && last.lines.length ? `<div class="last-lines"><span class="eyebrow">Взносы по платежам</span>${last.lines.map(l => `<div class="last-line"><span>${esc(l.name)}</span><b>+${fmt(l.put)} ₽</b></div>`).join('')}</div>` : ''}
-    ${last.billShortfall ? `<p class="warn-note">${icon('triangle-alert', { size: 14 })}<span>Не хватило ${rub(last.billShortfall)} на обязательные платежи — пополни взнос вручную или уменьши накопления.</span></p>` : ''}
-    <p class="muted">Распределение от ${niceDate(new Date(last.at || last.date))}</p>` : '<p class="muted">Пока нет распределений. Внеси доход — здесь появится расшифровка, куда ушёл каждый рубль.</p>';
+  const summary = plan.items.length ? `<div class="plan-brief">
+    ${plan.total > 0
+      ? `<span>На этой неделе отложить <b>${rub(plan.total)}</b></span>`
+      : '<span>Взносы на эту неделю <b>сделаны</b></span>'}
+    <span>В резерве <b class="bill-c">${rub(bags.bills)}</b></span>
+    <span><b>${plan.items.length}</b> ${plural(plan.items.length, 'платёж', 'платежа', 'платежей')}</span>
+  </div>` : '';
 
-  return `<div class="page-head">
-      <div class="page-title">
-        <span class="eyebrow">Цели · платежи · правила</span>
-        <h1>План</h1>
+  return `<div class="plan-stack">
+    ${goalSection(S)}
+    <section class="panel sec plan-payments">
+      <div class="section-head">
+        <h2>Регулярные платежи</h2>
+        <button class="btn sm" data-action="open-payment">${icon('plus', { size: 14 })}Добавить</button>
       </div>
-      <div class="page-actions">
-        <button class="btn" data-action="open-goal">Изменить цель</button>
-        <button class="btn primary" data-action="open-payment">Платёж</button>
-      </div>
-    </div>
-    <div class="layout">
-      <main class="col">
-        ${goalPanel(S)}
-        <section class="panel">
-          <div class="panel-head">
-            <div class="panel-title"><h3>Регулярные платежи</h3></div>
-            <button class="btn sm" data-action="open-payment">Добавить</button>
-          </div>
-          ${plan.items.length ? `<div class="plan-summary">
-            <span class="pill bills">${plan.total > 0 ? `на этой неделе отложить ещё ${rub(plan.total)}` : 'взносы на эту неделю сделаны'}</span>
-            <span class="pill">${plan.items.length} ${plan.items.length === 1 ? 'платёж' : plan.items.length < 5 ? 'платежа' : 'платежей'}</span>
-            <span class="pill">в резерве ${rub(bags.bills)}</span>
-          </div>` : ''}
-          <div class="pay-list">${paymentsList}</div>
-        </section>
-        ${forecastHTML(S)}
-      </main>
-      <aside class="col side-col">
-        <section class="panel">
-          <div class="panel-head"><div class="panel-title"><h3>Правила распределения</h3></div></div>
-          <div class="week-rule">
-            <span class="eyebrow">Неделя</span>
-            <b>${week.exists ? `${niceDate(week.start)} — ${niceDate(addDays(week.end, -1))}` : 'начнётся с даты дохода'}</b>
-            <small>7 дней с даты поступления: зарплата во вторник — расчёт со вторника, в среду — со среды. Неистраченное переходит в следующие дни.</small>
-          </div>
-          <div class="field" style="margin-top:12px">
-            <label>Режим распределения</label>
-            <div class="segmented block" role="group" aria-label="Режим распределения">
-              <button type="button" data-action="set-mode" data-mode="auto" class="${S.mode === 'auto' ? 'active' : ''}">Авто</button>
-              <button type="button" data-action="set-mode" data-mode="manual" class="${S.mode === 'manual' ? 'active' : ''}">Вручную</button>
-            </div>
-          </div>
-          <p class="muted" style="margin-top:12px">${S.mode === 'auto'
-            ? 'Авто: сначала ближайшие платежи, затем цель, остаток — свободные деньги, которые делятся на 7 дней.'
-            : 'Вручную: перед подтверждением дохода ты сам выбираешь суммы на накопления и платежи.'}</p>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head"><div class="panel-title"><h3>Последнее распределение</h3></div></div>
-          ${lastHTML}
-        </section>
-
-        <section class="tip-card">
-          <div><span class="eyebrow">Как это работает</span><p>Каждый платёж делится на число недель до оплаты. Например, ${plan.items[0] ? `«${esc(plan.items[0].name)}» — ${rub(Math.ceil(plan.items[0].amount / plan.items[0].weeksLeft))} в неделю` : 'кредит 24 000 ₽ на 4 недели — это 6 000 ₽ в неделю'}. Деньги остаются на счёте, но помечаются как зарезервированные.</p></div>
-        </section>
-      </aside>
-    </div>`;
+      ${summary}
+      <div class="pay-list">${paymentsList}</div>
+    </section>
+    ${forecastHTML(S)}
+  </div>`;
 }

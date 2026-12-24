@@ -11,65 +11,102 @@
   padding: 25px clamp(16px, 3vw, 34px) 124px;
 }
 
-/* Верхняя строка: бренд и быстрые переключатели */
+/* Шапка: название слева, профиль по центру, инструменты справа. */
 .topbar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin-bottom: 22px;
+}
+.topbar-left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: 54px;
-  margin-bottom: 26px;
+  gap: 10px;
+  min-width: 0;
+  justify-self: start;
 }
-
-.brand {
-  display: inline-flex;
+.topbar-brand {
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: 4.5px;
+  padding: 0 0 0 4.5px;
+  color: var(--text);
+  line-height: 1;
+  white-space: nowrap;
+  transition: color var(--dur-fast);
+}
+.topbar-brand span { color: var(--faint); }
+.topbar-brand:hover span { color: var(--muted); }
+.topbar-id {
+  justify-self: center;
+  display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 19px;
-  font-weight: 850;
-  letter-spacing: 5px;
+  min-width: 0;
+  max-width: min(56vw, 420px);
+}
+.topbar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15.5px;
+  font-weight: 660;
+  letter-spacing: -0.015em;
   color: var(--text);
-  padding: 0;
-  line-height: 1;
 }
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.brand span {
-  color: var(--faint);
-}
-
-.brand:hover span {
-  color: var(--muted);
-}
-
 .topbar-tools {
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-.tool-btn {
-  width: 34px;
-  height: 34px;
+/* Аватар пользователя: фото Google или инициалы. Без обводки и рамки. */
+.topbar-ava {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 760;
+  letter-spacing: 0.02em;
+}
+.topbar-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.topbar-ava.has-photo { background: var(--surface-2); }
+
+.tool-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
   border: 1px solid var(--line);
   background: var(--surface-1);
   color: var(--muted);
-  transition: color var(--dur-fast), background var(--dur-fast), border-color var(--dur-fast);
+  transition: color var(--dur-fast), background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
 }
 
 .tool-btn:hover {
   color: var(--text);
   background: var(--surface-3);
   border-color: var(--line-strong);
+  transform: translateY(-1px);
 }
+.tool-btn:active { transform: scale(0.95); }
 
 .tool-btn.muted {
   color: var(--faint);
@@ -79,57 +116,50 @@
   display: none;
 }
 
-/* Нижняя навигация — по образцу .nav из stash.html */
+/* Нижняя навигация — плавающая стеклянная пилюля с иконками */
 .nav {
   position: fixed;
   z-index: 40;
-  bottom: 20px;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 5px;
-  padding: 7px;
+  gap: 4px;
+  padding: 6px;
   border: 1px solid var(--line-strong);
   background: var(--glass);
-  backdrop-filter: blur(22px) saturate(1.2);
-  border-radius: 17px;
-  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(24px) saturate(1.3);
+  border-radius: var(--r-pill);
+  box-shadow: 0 16px 46px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+[data-theme="light"] .nav {
+  box-shadow: 0 16px 40px -20px rgba(20, 22, 25, 0.35), inset 0 1px 0 #fff;
 }
 
 .nav button {
   border: 0;
   background: transparent;
   color: var(--muted);
-  padding: 11px 17px;
-  border-radius: 11px;
-  font-size: 11px;
-  font-weight: 650;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: color 0.22s ease, background 0.22s ease;
-  white-space: nowrap;
+  width: 56px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  display: grid;
+  place-items: center;
+  transition: color 0.22s ease, background 0.22s ease, transform 0.16s var(--ease-out);
 }
-
-.nav button svg {
-  width: 16px;
-  height: 16px;
-}
-
+.nav button svg { width: 20px; height: 20px; }
 .nav button:hover {
   color: var(--text);
   background: var(--nav-hover);
 }
-
 .nav button.active {
   background: var(--nav-active);
   color: var(--nav-active-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-
-.nav button:focus-visible {
-  outline-offset: -2px;
-}
+.nav button:active { transform: scale(0.94); }
+.nav button:focus-visible { outline-offset: -2px; }
 
 .view {
   max-width: var(--page-max);
@@ -169,17 +199,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: calc(var(--sp-3) * -1 + 2px);
+  gap: 12px;
+  padding: 0 4px;
+  margin-bottom: 2px;
 }
 
 .section-head h2 {
-  font-size: var(--fs-title);
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
+}
+
+.section-head h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 4px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, var(--text) 0%, color-mix(in srgb, var(--text) 18%, transparent) 100%);
 }
 
 .section-head h2 svg {
@@ -188,11 +229,6 @@
   color: var(--muted);
 }
 
-.section-head .hint {
-  font-size: var(--fs-caption);
-  color: var(--muted);
-  white-space: nowrap;
-}
 
 @media (max-width: 1100px) {
   :root { --side-w: 300px; }
@@ -211,21 +247,59 @@
 
 @media (max-width: 760px) {
   .main {
-    padding: calc(16px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(104px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+    padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(104px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   }
   .topbar {
-    min-height: 44px;
-    margin-bottom: 18px;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 4px;
+    min-height: 46px;
+    margin-bottom: 12px;
   }
-  .tool-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: var(--r-pill);
+  /* На телефоне: аватар слева, имя по центру, кнопка панели справа. */
+  .topbar-left { display: none; }
+  .topbar-id { display: contents; }
+  .topbar-ava {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    width: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+  .topbar-name {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    max-width: 100%;
+    font-size: 16px;
+    font-weight: 680;
+    text-align: center;
+  }
+  .topbar-tools {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    gap: 0;
+  }
+  .topbar-tools .tool-btn.sync-btn,
+  .topbar-tools .tool-btn[data-action="toggle-sound"],
+  .topbar-tools .tool-btn[data-action="toggle-theme"],
+  .topbar-tools .tool-btn.gear-btn { display: none; }
+  .topbar-tools .tool-btn:not([hidden]) {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
     border-color: transparent;
     background: transparent;
+    color: var(--text-soft);
   }
-  .topbar-tools { gap: 2px; }
-  .tool-btn svg { width: 16px; height: 16px; }
+  .topbar-tools .sheet-btn:not([hidden]) {
+    border: 0;
+    background: transparent;
+    color: var(--text-soft);
+  }
+  .tool-btn svg { width: 19px; height: 19px; }
+  .sheet-btn svg { width: 21px; height: 21px; }
 }
 
 /* Телефон и планшет: вторая колонка уезжает в выезжающую панель (.sheet в gate.css). */
