@@ -99,13 +99,19 @@ function paintProfile() {
 
 function topbarHTML() {
   return `<header class="topbar">
-    <button type="button" class="brand" data-action="nav" data-view="home" aria-label="STASH — на главную">
-      <img class="brand-mark" src="${logoUrl}" alt="" width="30" height="30"><span class="brand-text">ST<span>A</span>SH</span>
-    </button>
+    <div class="topbar-left">
+      <button type="button" class="topbar-brand" data-action="nav" data-view="home" aria-label="STASH — на главную">ST<span>A</span>SH</button>
+    </div>
+    <div class="topbar-id">
+      <span class="topbar-ava" id="topAva" aria-hidden="true">ST</span>
+      <span class="topbar-name" id="topName">Аккаунт</span>
+    </div>
     <div class="topbar-tools">
       <button type="button" class="tool-btn sync-btn" data-action="sync-now" id="syncBtn" aria-label="Облако" title="Облако">${icon('check', { size: 16 })}</button>
       <button type="button" class="tool-btn" data-action="toggle-sound" id="topSound" aria-label="Звуки" title="Звуки вкл/выкл">${icon('volume-2', { size: 17 })}</button>
       <button type="button" class="tool-btn" data-action="toggle-theme" id="topTheme" aria-label="Сменить тему" title="Светлая / тёмная тема">${icon('sun', { size: 17 })}</button>
+      <button type="button" class="tool-btn gear-btn" data-action="open-settings" aria-label="Настройки" title="Настройки">${icon('settings', { size: 17 })}</button>
+      <button type="button" class="tool-btn sheet-btn" data-action="open-sheet" id="sheetBtn" aria-label="Дополнительно" title="Дополнительно">${MENU_ICON}</button>
     </div>
   </header>`;
 }
@@ -380,13 +386,16 @@ function afterAction(fn) {
 
 const actions = {
   nav: el => { playSound('click'); showView(el.dataset.view); },
-  'open-settings': () => { playSound('open'); openSettings(); },
-  'open-income': () => { playSound('open'); openIncome(); },
-  'open-expense': () => { playSound('open'); openExpense(); },
-  'open-daily': () => { playSound('open'); openDaily(); },
-  'open-payment': () => { playSound('open'); openPayment(); },
-  'open-goal': () => { playSound('open'); openGoal(); },
-  'open-save': () => { playSound('open'); openSave(); },
+  'open-quick': () => openQuick(),
+  'close-quick': () => closeQuick(),
+  'open-settings': () => { closeQuick(); playSound('open'); openSettings(); },
+  'sign-out': () => signOut(),
+  'open-income': () => { closeQuick(); playSound('open'); openIncome(); },
+  'open-expense': () => { closeQuick(); playSound('open'); openExpense(); },
+  'open-daily': () => { closeQuick(); playSound('open'); openDaily(); },
+  'open-payment': () => { closeQuick(); playSound('open'); openPayment(); },
+  'open-goal': () => { closeQuick(); playSound('open'); openGoal(); },
+  'open-save': () => { closeQuick(); playSound('open'); openSave(); },
   'open-sheet': () => openSheet(),
   'close-sheet': () => closeSheet(),
   'sync-now': () => {
