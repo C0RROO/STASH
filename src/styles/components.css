@@ -10,11 +10,14 @@
 
 .panel {
   position: relative;
-  background: var(--grad-surface), var(--surface-1);
+  background: var(--surface-1);
   border: 1px solid var(--line);
-  border-radius: var(--r-xl);
+  border-radius: 24px;
   padding: var(--sp-6);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+[data-theme="light"] .panel {
+  box-shadow: var(--shadow-md), inset 0 1px 0 #fff;
 }
 
 .panel-head {
@@ -59,13 +62,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 38px;
   padding: 10px 15px;
-  border-radius: var(--r-sm);
+  border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--surface-3);
   color: var(--text);
   font-size: var(--fs-small);
-  font-weight: 680;
+  font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-mid), color var(--dur-fast);
@@ -81,7 +85,9 @@
 
 .btn:hover {
   background: var(--surface-4);
+  border-color: var(--line-strong);
   transform: translateY(-1px);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.55);
 }
 
 .btn:active {
@@ -89,7 +95,7 @@
 }
 
 .btn.primary {
-  background: var(--grad-accent);
+  background: var(--btn-primary);
   border-color: transparent;
   color: var(--btn-primary-text);
   box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.35);
@@ -97,7 +103,7 @@
 
 .btn.primary:hover {
   box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  background: var(--grad-accent);
+  background: var(--btn-primary);
   filter: brightness(1.06);
 }
 
@@ -124,15 +130,17 @@
 }
 
 .btn.sm {
+  min-height: 32px;
   padding: 7px 11px;
   font-size: var(--fs-caption);
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .btn.lg {
-  padding: 14px 20px;
+  min-height: 46px;
+  padding: 13px 20px;
   font-size: var(--fs-body);
-  border-radius: var(--r-md);
+  border-radius: 14px;
 }
 
 .btn.block {
@@ -149,11 +157,11 @@
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: inline-grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--muted);
   transition: color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
   flex-shrink: 0;
@@ -216,7 +224,7 @@
   display: block;
   width: 0;
   border-radius: inherit;
-  background: var(--grad-progress);
+  background: var(--accent);
   transition: width 0.9s var(--ease-out), background var(--dur-mid);
 }
 
@@ -225,7 +233,8 @@
 
 .track > i.over { background: var(--expense); }
 .track > i.warn { background: var(--bills); }
-.track > i.savings { background: var(--grad-savings); }
+.track > i.savings { background: var(--savings); }
+.track > i.bills { background: var(--bills); }
 
 /* Поля ввода */
 .field {
@@ -248,20 +257,25 @@
 .field textarea {
   width: 100%;
   padding: 12px 13px;
-  border-radius: var(--r-sm);
+  border-radius: 12px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-deep);
+  background: var(--surface-2);
   color: var(--text);
   font-size: var(--fs-body);
   outline: none;
   transition: border-color var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast);
   appearance: none;
 }
+[data-theme="dark"] .field input,
+[data-theme="dark"] .field select,
+[data-theme="dark"] .field textarea {
+  background: var(--bg-deep);
+}
 
 [data-theme="light"] .field input,
 [data-theme="light"] .field select,
 [data-theme="light"] .field textarea {
-  background: #fff;
+  background: var(--surface-1);
 }
 
 .field select {
@@ -310,10 +324,11 @@
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  border-radius: var(--r-sm);
+  border-radius: 13px;
   background: var(--bg-deep);
   border: 1px solid var(--line);
 }
+[data-theme="light"] .segmented { background: var(--surface-2); }
 
 .segmented button {
   display: inline-flex;
@@ -321,12 +336,12 @@
   justify-content: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: var(--fs-caption);
   font-weight: 650;
   line-height: 1.2;
   color: var(--muted);
-  transition: background var(--dur-fast), color var(--dur-fast);
+  transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
   white-space: nowrap;
 }
 
@@ -342,7 +357,7 @@
 .segmented button.active {
   background: var(--surface-4);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .segmented.block {
@@ -374,10 +389,10 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 11px 7px 8px;
+  padding: 7px 12px;
   border-radius: var(--r-pill);
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--surface-1);
   color: var(--text-soft);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -421,7 +436,7 @@
   height: 11px;
 }
 
-/* Аватары с иконками операций */
+/* Аватары с иконками операций (график по категориям) */
 .tx-icon {
   width: 38px;
   height: 38px;
@@ -434,16 +449,48 @@
   flex-shrink: 0;
   transition: transform var(--dur-mid) var(--ease-spring);
 }
-
-.tx-icon svg {
-  width: 17px;
-  height: 17px;
-}
-
+.tx-icon svg { width: 17px; height: 17px; }
 .tx-icon.income { color: var(--income); background: var(--income-soft); border-color: transparent; }
 .tx-icon.expense { color: var(--expense); background: var(--expense-soft); border-color: transparent; }
 .tx-icon.savings { color: var(--savings); background: var(--savings-soft); border-color: transparent; }
 .tx-icon.bills { color: var(--bills); background: var(--bills-soft); border-color: transparent; }
+
+/* Аватары операций: круглая «аватарка» с иконкой категории и маленький бейдж-стрелка */
+.tx-avatar {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--tone, var(--text-soft));
+  background: color-mix(in srgb, var(--tone, var(--text-soft)) 16%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--text-soft)) 26%, transparent);
+  transition: transform var(--dur-mid) var(--ease-spring);
+}
+.tx-avatar.income { --tone: var(--income); }
+.tx-avatar.expense { --tone: var(--expense); }
+.tx-avatar.savings { --tone: var(--savings); }
+.tx-avatar.bills { --tone: var(--bills); }
+.tx-ava-main { display: grid; place-items: center; }
+.tx-ava-main svg { width: 19px; height: 19px; }
+.tx-ava-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--tone, var(--muted));
+  color: var(--on-tint);
+  box-shadow: 0 0 0 2.5px var(--surface-1);
+}
+[data-theme="light"] .tx-ava-badge { box-shadow: 0 0 0 2.5px var(--surface-1); }
+.tx-ava-badge svg { width: 10px; height: 10px; }
+.tx-ava-badge.out svg { transform: rotate(180deg); }
 
 /* Строка транзакции */
 .tx-list {
@@ -466,7 +513,7 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 54px;
+  left: 62px;
   right: 8px;
   height: 1px;
   background: var(--line);
@@ -475,8 +522,9 @@
 .tx:hover {
   background: rgba(255, 255, 255, 0.035);
 }
+[data-theme="light"] .tx:hover { background: rgba(20, 22, 25, 0.035); }
 
-.tx:hover .tx-icon {
+.tx:hover .tx-avatar {
   transform: scale(1.06) rotate(-3deg);
 }
 
@@ -487,8 +535,9 @@
 
 .tx-main b {
   display: block;
-  font-size: var(--fs-body);
-  font-weight: 620;
+  font-size: var(--fs-body-lg);
+  font-weight: 670;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -499,17 +548,18 @@
   align-items: center;
   gap: 5px;
   margin-top: 3px;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 .tx-amount {
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  white-space: nowrap;
+  font-size: var(--fs-body-lg);
+  font-weight: 740;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+.tx-amount.pos { color: var(--income); }
 
 .empty {
   padding: var(--sp-7) var(--sp-4);
@@ -522,7 +572,6 @@
   gap: var(--sp-3);
   line-height: 1.6;
 }
-
 .empty svg {
   width: 30px;
   height: 30px;
@@ -560,12 +609,16 @@
   overscroll-behavior: contain;
   scrollbar-width: none;           /* прокрутка есть, полосы не видно (Firefox) */
   -ms-overflow-style: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 140px), var(--surface-2);
+  background: var(--surface-2);
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-xl);
+  border-radius: 26px;
   padding: var(--sp-6);
-  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.35);
   animation: modal-pop 0.34s var(--ease-spring);
+}
+[data-theme="light"] .modal {
+  background: var(--surface-1);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 #fff;
 }
 .modal::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
@@ -638,8 +691,8 @@
   gap: 9px;
   padding: 11px 16px 11px 13px;
   border-radius: var(--r-pill);
-  background: #e3e5e8;
-  color: #17191c;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
   font-size: var(--fs-small);
   font-weight: 700;
   box-shadow: 0 16px 44px -12px rgba(0, 0, 0, 0.7);
@@ -656,34 +709,80 @@
 .toast svg {
   width: 16px;
   height: 16px;
-  color: #3f7a5f;
+  color: var(--toast-icon);
 }
 
 .toast.error {
-  background: #f3dcdc;
-  color: #4a1717;
+  background: var(--toast-error-bg);
+  color: var(--toast-error-fg);
 }
 
 .toast.error svg {
-  color: #a33a3a;
+  color: var(--toast-error-icon);
+}
+
+@keyframes modal-sheet {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (max-width: 760px) {
   .toast-stack {
-    bottom: 96px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
-  .modal {
-    padding: var(--sp-5);
-    border-radius: var(--r-lg);
+
+  /* На телефоне модалки выезжают снизу как шторка — удобно достать большим пальцем. */
+  .modal-wrap {
+    align-items: flex-end;
+    padding: 0;
   }
+  .modal,
+  .modal.dist,
+  .modal.settings {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    padding: 8px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 26px 26px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    animation: modal-sheet 0.34s var(--ease-out) both;
+  }
+  .modal::before {
+    content: "";
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 2px auto 10px;
+    border-radius: var(--r-pill);
+    background: var(--line-strong);
+  }
+  .modal-head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin-bottom: 14px;
+    padding: 6px 0 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+  }
+  [data-theme="light"] .modal-head { background: var(--surface-2); }
+  .modal .field input,
+  .modal .field select,
+  .modal .field textarea {
+    font-size: 16px;
+  }
+  .modal .input-money.big input { font-size: 24px; }
+
   .form-grid {
     grid-template-columns: 1fr;
   }
   .panel {
     padding: var(--sp-5);
-    border-radius: var(--r-lg);
+    border-radius: 22px;
   }
   .section-head h2 {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
