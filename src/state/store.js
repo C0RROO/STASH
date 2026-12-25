@@ -2,7 +2,8 @@
 // В браузере ничего не хранится: в памяти только то, что относится к текущей вкладке.
 
 import { defaultState, uid } from '../core/finance.js';
-import { dateStr } from '../core/dates.js';
+import { normalizeSchedule } from '../core/schedule.js';
+import { dateStr, parseDate } from '../core/dates.js';
 
 export function normalize(raw) {
   const base = defaultState();
@@ -15,6 +16,13 @@ export function normalize(raw) {
     payments: Array.isArray(raw.payments) ? raw.payments : [],
     transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
   };
+  state.schedule = normalizeSchedule(raw.schedule || base.schedule);
+  // Старые данные без графика жили 7-дневными окнами от даты дохода —
+  // сохраняем этот ритм и подставляем день недели из последнего дохода.
+  if (!raw.schedule && raw.week && typeof raw.week.start === 'string' && raw.week.start) {
+    const jsDay = parseDate(raw.week.start).getDay();
+    if (jsDay >= 0 && jsDay <= 6) state.schedule.weekday = jsDay === 0 ? 7 : jsDay;
+  }
   state.bank = Math.round(Number(state.bank) || 0);
   state.saved = Math.max(0, Math.round(Number(state.saved) || 0));
   state.goal.target = Math.max(0, Math.round(Number(state.goal.target) || 0));
@@ -175,7 +183,7 @@ export async function reset() {
 }
 
 export function exportJson() {
-  return JSON.stringify({ app: 'STASH', version: 3, exportedAt: new Date().toISOString(), state }, null, 2);
+  return JSON.stringify({ app: 'STASH', version: 4, exportedAt: new Date().toISOString(), state }, null, 2);
 }
 
 export function importJson(text) {

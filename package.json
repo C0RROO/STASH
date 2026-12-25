@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "STASH — weekly money planner",
+  "description": "STASH — personal budget planner that adapts to any income schedule",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

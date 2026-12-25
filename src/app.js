@@ -9,7 +9,7 @@ import { renderHome, bindDeck } from './views/home.js';
 import { renderHistory, shiftMonth, resetMonth, setChartMode, setHistoryFilter, bindChartTooltip } from './views/history.js';
 import { renderPlan } from './views/plan.js';
 import {
-  openOnboarding, onboardingNext, onboardingBack, onboardingSkip, onboardingFinish, onboardingStep, closeOnboarding,
+  openOnboarding, onboardingNext, onboardingBack, onboardingSkip, onboardingFinish,
 } from './views/onboarding.js';
 import {
   openIncome, openExpense, openDaily, openPayment, openGoal, openSave, openSettings,
@@ -312,12 +312,14 @@ function renderView(view) {
   }
 }
 
-// На телефоне карусель дней стартует с сегодняшнего дня, а не с начала недели.
+// Длинную ленту дней (месячный или другой ритм) и мобильную карусель
+// пролистываем к сегодняшнему дню, чтобы он был на виду сразу.
 function centerTodayStrip(el) {
-  if (!isMobileSide()) return;
   const strip = el.querySelector('.day-deck');
-  const today = strip?.querySelector('.dayc.today');
-  if (!strip || !today) return;
+  if (!strip) return;
+  if (!isMobileSide() && !strip.classList.contains('long')) return;
+  const today = strip.querySelector('.dayc.today');
+  if (!today) return;
   const sr = strip.getBoundingClientRect();
   const cr = today.getBoundingClientRect();
   const target = strip.scrollLeft + (cr.left - sr.left) - (strip.clientWidth - cr.width) / 2;
@@ -474,10 +476,6 @@ function bindEvents() {
       if (quick && quick.classList.contains('open')) { closeQuick(); return; }
       const sheet = document.getElementById('sideSheet');
       if (sheet && sheet.classList.contains('open')) { closeSheet(); return; }
-    }
-    if (e.key === 'Escape' && onboardingStep() >= 0) {
-      const el = document.getElementById('onboarding');
-      if (el && el.classList.contains('open') && onboardingStep() === 0) closeOnboarding();
     }
   });
 

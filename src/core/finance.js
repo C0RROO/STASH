@@ -2,22 +2,25 @@
 // принимает объект состояния и возвращает расчёты либо мутирует переданное состояние.
 //
 // Главные принципы:
-//  • Неделя — 7 дней с даты поступления дохода (зарплаты). Пришла во вторник —
-//    окно идёт со вторника по понедельник; если до следующего дохода неделя
-//    кончилась, окно сдвигается на те же 7 дней вперёд (остаток не сгорает).
-//  • Каждый регулярный платёж копится частями: сумма делится на число недель до оплаты.
+//  • Цикл — период от фактической даты поступления дохода до следующей
+//    ожидаемой выплаты по графику из S.schedule: неделя, две недели, месяц,
+//    полумесячный период, свой интервал или нерегулярный доход. Пришла зарплата
+//    10-го при месячном графике — цикл идёт до 10-го следующего месяца; если
+//    дохода всё нет, цикл сдвигается вперёд по тому же графику (остаток не сгорает).
+//  • Каждый регулярный платёж копится частями: сумма делится на число выплат до оплаты.
 //  • На счёте два «конверта»: накопления и резерв платежей. Всё остальное — свободные
-//    деньги. Это единственная сумма, которая делится по дням недели: трата и перевод
+//    деньги. Это единственная сумма, которая делится по дням цикла: трата и перевод
 //    в накопления уменьшают её, оплата платежа — нет (он уже был в резерве).
 //  • Свободные деньги не хранятся отдельным полем: они всегда пересчитываются из
-//    баланса, поэтому «остаток недели», «свободно» и «на счёт» — это одно и то же.
+//    баланса, поэтому «остаток цикла», «свободно» и «на счёт» — это одно и то же.
 
 import {
   dateStr, parseDate, startOfDay, addDays, diffDays, nextDue, daysInMonth,
 } from './dates.js';
 import { splitByWeights } from './money.js';
-
-const WEEKS_PER_MONTH = 4.345;
+import {
+  defaultSchedule, nextIncomeDate, paychecksPerMonth,
+} from './schedule.js';
 
 export function uid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -28,7 +31,7 @@ export function uid() {
 
 export function defaultState() {
   return {
-    version: 3,
+    version: 4,
     initialized: false,
     bank: 0,
     saved: 0,
@@ -36,10 +39,15 @@ export function defaultState() {
     payments: [],
     transactions: [],
     mode: 'auto',
+    schedule: defaultSchedule(),
     week: { start: null, income: 0, saved: 0 },
     lastDistribution: null,
     settings: { sound: true, effects: true, theme: 'dark' },
   };
+}
+
+function scheduleOf(S) {
+  return S.schedule || defaultSchedule();
 }
 
 export function activePayments(S) {
@@ -56,24 +64,41 @@ export function paymentDue(p, from = new Date()) {
   return nextDue(p, start);
 }
 
-// Сколько недель (включая текущую) осталось до оплаты.
-// Платёж на следующей зарплатной неделе тоже закрываем заранее — так спокойнее.
+// Сколько выплат (включая текущую) осталось до даты платежа при текущем ритме
+// дохода. Для недельного графика это прежние «недели до оплаты».
+export function periodsUntilDue(S, cycleStartDate, due) {
+  const schedule = scheduleOf(S);
+  let count = 1;
+  let cur = cycleStartDate;
+  let next = nextIncomeDate(schedule, cur);
+  let guard = 0;
+  while (next < due && guard < 500) {
+    count += 1;
+    cur = next;
+    next = nextIncomeDate(schedule, cur);
+    guard += 1;
+  }
+  return count;
+}
+
+// Совместимость со старым названием для недельного ритма.
 export function weeksUntilDue(weekStart, due) {
   return Math.max(1, Math.ceil(diffDays(weekStart, due) / 7));
 }
 
-// План регулярных платежей на окно, начинающееся с weekStart:
-// сколько нужно отложить в эту неделю по каждому платежу.
-function planBillsFrom(S, weekStart) {
+// План регулярных платежей на цикл, начинающийся с cycleStartDate:
+// сколько нужно отложить с этой выплаты по каждому платежу.
+function planBillsFrom(S, cycleStartDate) {
   const today = startOfDay(new Date());
-  const weekEnd = addDays(weekStart, 7);
+  const start = startOfDay(parseDate(dateStr(cycleStartDate)));
+  const cycleEnd = nextIncomeDate(scheduleOf(S), start);
   const items = activePayments(S).map(p => {
-    const due = paymentDue(p, weekStart);
-    const weeksLeft = weeksUntilDue(weekStart, due);
+    const due = paymentDue(p, start);
+    const periodsLeft = periodsUntilDue(S, start, due);
     const remaining = Math.max(0, Math.round(p.amount) - Math.round(p.reserved || 0));
-    const need = remaining > 0 ? Math.ceil(remaining / weeksLeft) : 0;
+    const need = remaining > 0 ? Math.ceil(remaining / periodsLeft) : 0;
     const overdue = due < today;
-    const dueThisWeek = due < weekEnd;
+    const dueThisCycle = due < cycleEnd;
     return {
       id: p.id,
       payment: p,
@@ -82,20 +107,31 @@ function planBillsFrom(S, weekStart) {
       reserved: Math.round(p.reserved || 0),
       remaining,
       due,
-      weeksLeft,
+      periodsLeft,
+      weeksLeft: periodsLeft,
       need: Math.min(need, remaining),
       overdue,
-      dueThisWeek,
+      dueThisCycle,
+      dueThisWeek: dueThisCycle,
       priority: p.priority || 'required',
       fullyReserved: remaining === 0,
     };
   }).sort((a, b) => a.due - b.due || a.name.localeCompare(b.name, 'ru'));
   const total = items.reduce((s, x) => s + x.need, 0);
   const requiredTotal = items.filter(x => x.priority === 'required').reduce((s, x) => s + x.need, 0);
-  return { weekStart, weekEnd, items, total, requiredTotal, flexibleTotal: total - requiredTotal };
+  return {
+    cycleStart: start,
+    cycleEnd,
+    weekStart: start,
+    weekEnd: cycleEnd,
+    items,
+    total,
+    requiredTotal,
+    flexibleTotal: total - requiredTotal,
+  };
 }
 
-// План платежей на текущее окно относительно fromDate (с учётом сдвига недель).
+// План платежей на текущий цикл относительно fromDate (с учётом сдвига циклов).
 export function planBills(S, fromDate = new Date()) {
   return planBillsFrom(S, cycleStart(S, fromDate));
 }
@@ -111,11 +147,12 @@ export function spentOn(S, date) {
   return Math.max(0, sum);
 }
 
-// Потрачено из основного бюджета за период, начинающийся в weekStart.
-export function spentInPeriod(S, weekStart) {
-  if (!weekStart) return 0;
-  const a = parseDate(weekStart);
-  const b = addDays(a, 7);
+// Потрачено из основного бюджета за период, начинающийся в startIso и
+// длящийся до следующей ожидаемой выплаты (один цикл дохода).
+export function spentInPeriod(S, startIso) {
+  if (!startIso) return 0;
+  const a = parseDate(startIso);
+  const b = nextIncomeDate(scheduleOf(S), a);
   let sum = 0;
   for (const t of S.transactions) {
     if (t.bucket !== 'main' || !t.date) continue;
@@ -127,21 +164,30 @@ export function spentInPeriod(S, weekStart) {
   return Math.max(0, sum);
 }
 
-// Начало текущего 7-дневного окна: от даты дохода, а если окно уже прошло —
-// ближайшее такое же окно вперёд. Без дохода окно начинается сегодня.
+// Начало текущего цикла: от даты последнего дохода по графику, а если цикл
+// уже прошёл — ближайший такой же цикл вперёд. Без дохода цикл начинается сегодня.
 export function cycleStart(S, now = new Date()) {
   const today = startOfDay(now);
   const anchorIso = S.week && S.week.start;
   if (!anchorIso) return today;
   const anchor = parseDate(anchorIso);
-  const gap = diffDays(anchor, today);
-  if (gap <= 0) return anchor;
-  return addDays(anchor, Math.floor(gap / 7) * 7);
+  if (today <= anchor) return anchor;
+  const schedule = scheduleOf(S);
+  let start = anchor;
+  let guard = 0;
+  while (guard < 2000) {
+    const end = nextIncomeDate(schedule, start);
+    if (end > today) return start;
+    start = end;
+    guard += 1;
+  }
+  return start;
 }
 
-// Состояние недели относительно момента now. Неделя — 7 дней с даты дохода.
-// Бюджет недели — не отдельный конверт, а свободные деньги (bagTotals): остаток +
-// потраченное за окно = сколько было свободно на его старте.
+// Состояние текущего цикла дохода относительно момента now. Длина цикла
+// зависит от графика: 7 дней для недельного, месяц для месячного и т. д.
+// Бюджет цикла — не отдельный конверт, а свободные деньги (bagTotals): остаток +
+// потраченное за цикл = сколько было свободно на его старте.
 export function weekInfo(S, now = new Date()) {
   const today = startOfDay(now);
   const anchorIso = S.week && S.week.start ? S.week.start : null;
@@ -149,10 +195,12 @@ export function weekInfo(S, now = new Date()) {
   const upcoming = Boolean(anchorIso && anchorIso > dateStr(today));
   const start = cycleStart(S, now);
   const startIso = dateStr(start);
-  const end = addDays(start, 7);
+  const end = nextIncomeDate(scheduleOf(S), start);
+  const endIso = dateStr(end);
+  const cycleDays = Math.max(1, diffDays(start, end));
   const free = bagTotals(S).free;
   const spent = spentInPeriod(S, startIso);
-  // Доход «этой недели» — только тот, что задал старт текущего окна.
+  // Доход «этого цикла» — только тот, что задал старт текущего цикла.
   const incomeWeek = Boolean(anchorIso) && startIso === anchorIso;
   const exists = Boolean(anchorIso) || free > 0 || spent > 0;
   return {
@@ -160,6 +208,8 @@ export function weekInfo(S, now = new Date()) {
     start,
     startIso,
     end,
+    endIso,
+    cycleDays,
     status: upcoming ? 'upcoming' : exists ? 'active' : 'none',
     active: exists && !upcoming,
     upcoming,
@@ -174,7 +224,7 @@ export function weekInfo(S, now = new Date()) {
   };
 }
 
-// План трат по дням недели. Делится всегда одно и то же — свободные деньги
+// План трат по дням цикла. Делится всегда одно и то же — свободные деньги
 // (в банке минус накопления и резерв платежей). Лимит дня — их равная доля на
 // оставшиеся дни: трата, перевод в накопления или пополнение платежа уменьшают
 // свободные деньги и пересчитывают лимиты; оплата платежа берёт деньги из резерва
@@ -186,8 +236,9 @@ export function computeDailyPlan(S, now = new Date()) {
     return { ...info, todayPlan: 0, todayLeft: 0, spentToday: 0, spentPast: 0, available: 0, daysLeft: 0, days: [], plannedTotal: 0 };
   }
   const free = Math.max(0, info.free);
+  const cycleDays = info.cycleDays || 7;
   const days = [];
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < cycleDays; i += 1) {
     const d = addDays(info.start, i);
     const iso = dateStr(d);
     days.push({ date: iso, day: d, spent: spentOn(S, iso), cmp: diffDays(today, d), plan: 0, left: 0 });
@@ -243,8 +294,8 @@ export function computeDailyPlan(S, now = new Date()) {
       plannedTotal += day.plan;
     });
   } else {
-    // Неделя дохода ещё не началась — делим свободные деньги поровну на 7 дней.
-    split(available, 7).forEach((share, i) => {
+    // Цикл дохода ещё не начался — делим свободные деньги поровну на весь цикл.
+    split(available, cycleDays).forEach((share, i) => {
       days[i].plan = share;
       days[i].left = share;
       plannedTotal += share;
@@ -278,10 +329,18 @@ export function bagTotals(S) {
   };
 }
 
+// Норма накоплений на одну выплату: остаток цели делится на число выплат
+// до срока с учётом выбранного графика дохода.
 export function goalWeeklyNeed(S) {
   const left = Math.max(0, S.goal.target - S.saved);
   if (left <= 0) return 0;
-  return S.goal.months > 0 ? Math.ceil(left / (S.goal.months * WEEKS_PER_MONTH)) : 0;
+  if (!(S.goal.months > 0)) return 0;
+  const paychecks = S.goal.months * paychecksPerMonth(scheduleOf(S));
+  return Math.ceil(left / Math.max(0.0001, paychecks));
+}
+
+export function goalPaycheckNeed(S) {
+  return goalWeeklyNeed(S);
 }
 
 export function goalStats(S, now = new Date()) {
@@ -310,18 +369,30 @@ export function computeDistribution(S, { amount, date, savings, bills }) {
   const d = startOfDay(parseDate(date));
   const dIso = dateStr(d);
   const today = startOfDay(new Date());
+  const schedule = scheduleOf(S);
 
-  // Доход в тот же день, что и старт текущего окна, дополняет неделю. Любой
-  // другой доход открывает своё 7-дневное окно с даты поступления.
+  // Доход в тот же день, что и старт текущего цикла, дополняет цикл. Любой
+  // другой доход открывает новый цикл с даты поступления.
   const curStartIso = dateStr(cycleStart(S, today));
   const sameWeek = Boolean(S.week.start) && S.week.start === dIso && curStartIso === dIso;
-  // Окно, в которое попадёт сегодняшний день после применения дохода: если дата
-  // дохода в прошлом и её 7 дней уже прошли, окно сдвигается на те же 7 дней вперёд.
-  const gap = diffDays(d, today);
-  const windowStart = gap < 7 ? d : addDays(d, Math.floor(gap / 7) * 7);
-  const windowEnd = addDays(windowStart, 7);
+
+  // Цикл дохода: от даты поступления до следующей ожидаемой выплаты по графику.
+  // Если доход внесён задним числом и его цикл уже прошёл, сдвигаем цикл вперёд
+  // по тому же графику, чтобы распределить деньги на актуальный период.
+  let windowStart = d;
+  let windowEnd = nextIncomeDate(schedule, d);
+  if (d <= today) {
+    let guard = 0;
+    while (windowEnd <= today && guard < 500) {
+      windowStart = windowEnd;
+      windowEnd = nextIncomeDate(schedule, windowStart);
+      guard += 1;
+    }
+  }
   const ref = d > today ? d : today;
-  const days = Math.max(1, 7 - diffDays(windowStart, ref));
+  const days = Math.max(1, diffDays(ref, windowEnd));
+  const cycleDays = Math.max(1, diffDays(windowStart, windowEnd));
+  const windowStartIso = dateStr(windowStart);
   const billsPlan = planBillsFrom(S, windowStart);
   const billNeed = billsPlan.total;
   const goalNeed = goalWeeklyNeed(S);
@@ -362,14 +433,15 @@ export function computeDistribution(S, { amount, date, savings, bills }) {
   const freeNow = Math.max(0, bags.free);
   const freeAfter = freeNow + main;
   // Предпросмотр дневного лимита: свободные деньги после дохода делятся на дни,
-  // оставшиеся до конца 7-дневного окна. Доход на будущую дату — на все 7 дней.
+  // оставшиеся до следующей ожидаемой выплаты. Доход на будущую дату — на весь цикл.
   const dailyPreview = Math.floor(freeAfter / days);
 
   return {
     amount: total,
     date,
-    weekStart: dIso,
+    weekStart: windowStartIso,
     weekEnd: dateStr(windowEnd),
+    cycleDays,
     savings: s,
     bills: b,
     main,
@@ -404,8 +476,8 @@ export function applyDistribution(S, plan) {
     if (p) p.reserved = Math.round(p.reserved || 0) + share.put;
   }
 
-  // Неделя хранит только старт окна (дата дохода), доход и взносы на цель. Остаток
-  // не храним: он всегда равен свободным деньгам (bagTotals(S).free), а неистраченное
+  // Цикл хранит только дату фактического дохода (якорь графика), доход и взносы
+  // на цель. Остаток не храним: он всегда равен свободным деньгам, а неистраченное
   // с прошлых дней уже входит в freeAfter.
   if (plan.sameWeek) {
     S.week.income = Math.round(S.week.income || 0) + plan.amount;
@@ -595,33 +667,48 @@ export function deleteTransaction(S, id) {
   return { ok: true };
 }
 
-// Прогноз взносов по платежам на несколько недель вперёд.
-export function buildForecast(S, fromDate = new Date(), weeks = 4) {
+// Прогноз взносов по платежам на несколько циклов дохода вперёд.
+export function buildForecast(S, fromDate = new Date(), count = 4) {
+  const schedule = scheduleOf(S);
   const firstStart = cycleStart(S, fromDate);
-  const starts = Array.from({ length: weeks }, (_, i) => addDays(firstStart, i * 7));
+  const starts = [firstStart];
+  for (let i = 1; i < count; i += 1) starts.push(nextIncomeDate(schedule, starts[i - 1]));
+  const ends = starts.map(ws => nextIncomeDate(schedule, ws));
   const rows = activePayments(S).map(p => {
     let reserved = Math.round(p.reserved || 0);
     let paidThrough = p.paidThrough || null;
     const copies = starts.map((ws, k) => {
       const wsIso = dateStr(ws);
+      const cycleEnd = ends[k];
       const due = paymentDue({ ...p, paidThrough }, ws);
-      const wl = weeksUntilDue(ws, due);
+      const periodsLeft = periodsUntilDue(S, ws, due);
       const remaining = Math.max(0, Math.round(p.amount) - reserved);
-      const need = remaining > 0 ? Math.min(remaining, Math.ceil(remaining / wl)) : 0;
+      const need = remaining > 0 ? Math.min(remaining, Math.ceil(remaining / periodsLeft)) : 0;
       reserved += need;
       const dueIso = dateStr(due);
-      // Если платёж наступает на этой неделе — считаем его оплаченным из резерва.
-      const isDueWeek = diffDays(ws, due) < 7;
-      if (isDueWeek) {
+      // Если платёж наступает в этом цикле — считаем его оплаченным из резерва.
+      const isDueCycle = due < cycleEnd;
+      if (isDueCycle) {
         reserved = Math.max(0, reserved - Math.round(p.amount));
         paidThrough = dueIso;
       }
-      return { weekStart: wsIso, due: dueIso, need, weeksLeft: wl, dueThisWeek: isDueWeek };
+      return {
+        cycleStart: wsIso,
+        weekStart: wsIso,
+        cycleEnd: dateStr(cycleEnd),
+        weekEnd: dateStr(cycleEnd),
+        due: dueIso,
+        need,
+        periodsLeft,
+        weeksLeft: periodsLeft,
+        dueThisCycle: isDueCycle,
+        dueThisWeek: isDueCycle,
+      };
     });
     return { payment: p, cells: copies };
   });
   const totals = starts.map((_, k) => rows.reduce((sum, r) => sum + r.cells[k].need, 0));
-  return { starts, rows, totals };
+  return { starts, ends, rows, totals };
 }
 
 // Статистика по месяцам для графика доходов и расходов.

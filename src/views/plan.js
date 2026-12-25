@@ -1,8 +1,9 @@
-// Экран «План»: цель, регулярные платежи с недельными взносами и
-// график взносов на 4 недели.
+// Экран «План»: цель, регулярные платежи с взносами с каждой выплаты и
+// график взносов на 4 цикла дохода.
 
 import { getState } from '../state/store.js';
 import { planBills, goalStats, buildForecast, bagTotals } from '../core/finance.js';
+import { cyclePeriodIn } from '../core/schedule.js';
 import { rub, fmt, pct } from '../core/money.js';
 import { niceDate, addDays, plural } from '../core/dates.js';
 import { icon } from '../ui/icons.js';
@@ -41,16 +42,23 @@ function goalSection(S) {
     <div class="goal-progress" role="progressbar" aria-label="Прогресс цели" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${progress}%"></i></div>
     <div class="goal-metrics">
       <div class="goal-metric"><span class="eyebrow">Осталось</span><b>${gs.done ? '0 ₽' : rub(gs.left)}</b><small>${deadline}</small></div>
-      <div class="goal-metric"><span class="eyebrow">Нужно в неделю</span><b>${needValue}</b><small>${needSub}</small></div>
+      <div class="goal-metric"><span class="eyebrow">Нужно с выплаты</span><b>${needValue}</b><small>${needSub}</small></div>
       <div class="goal-metric"><span class="eyebrow">Прогноз достижения</span><b>${gs.done ? 'Цель достигнута' : gs.forecastDate ? niceDate(gs.forecastDate) : 'Мало данных'}</b><small>${forecastSub}</small></div>
     </div>
   </section>`;
 }
 
-function paymentRow(item) {
+function payoutsWord(n) {
+  return `${n} ${plural(n, 'выплату', 'выплаты', 'выплат')}`;
+}
+
+function paymentRow(item, S) {
   const p = Math.round(pct(item.reserved, item.amount));
   const fully = item.remaining === 0;
-  const short = item.dueThisWeek && !fully;
+  const short = item.dueThisCycle && !fully;
+  const payouts = item.periodsLeft <= 1
+    ? 'в этом цикле'
+    : `через ${payoutsWord(item.periodsLeft)}`;
   return `<div class="pay-row${short ? ' is-due' : ''}">
     <div class="pay-top">
       <span class="pay-glyph" aria-hidden="true">${icon('repeat', { size: 16 })}</span>
@@ -60,7 +68,7 @@ function paymentRow(item) {
           <span class="pay-tag">${item.priority === 'required' ? 'обязательный' : 'гибкий'}</span>
           ${short ? '<span class="pay-tag expense">нужно оплатить</span>' : ''}
         </div>
-        <span class="pay-sub">${item.overdue ? `Срок прошёл ${niceDate(item.due)}` : `Оплата ${niceDate(item.due)} · через ${item.weeksLeft} нед.`}</span>
+        <span class="pay-sub">${item.overdue ? `Срок прошёл ${niceDate(item.due)}` : `Оплата ${niceDate(item.due)} · ${payouts}`}</span>
       </div>
       <b class="num pay-amount">${rub(item.amount)}</b>
     </div>
@@ -71,11 +79,11 @@ function paymentRow(item) {
     <div class="pay-foot">
       <div class="pay-meta">
         <span>Отложено <b>${fmt(item.reserved)}</b> из <b>${fmt(item.amount)} ₽</b></span>
-        ${item.need > 0 ? `<span>Взнос на неделе <b>${rub(item.need)}</b></span>` : fully ? '<span>Полностью отложено</span>' : ''}
+        ${item.need > 0 ? `<span>Взнос ${cyclePeriodIn(S.schedule)} <b>${rub(item.need)}</b></span>` : fully ? '<span>Полностью отложено</span>' : ''}
       </div>
       <div class="pay-btns">
         ${short ? `<span class="pay-short">Не хватает ${rub(item.remaining)}</span>` : ''}
-        ${item.dueThisWeek && fully ? `<button class="btn sm primary" data-action="pay-bill" data-id="${item.id}" title="Списать платёж со счёта">Оплатить</button>` : ''}
+        ${item.dueThisCycle && fully ? `<button class="btn sm primary" data-action="pay-bill" data-id="${item.id}" title="Списать платёж со счёта">Оплатить</button>` : ''}
         <button class="icon-btn danger pay-del" data-action="remove-payment" data-id="${item.id}" aria-label="Удалить платёж ${esc(item.name)}" title="Удалить платёж">${icon('trash-2', { size: 15 })}</button>
       </div>
     </div>
@@ -86,13 +94,14 @@ function forecastHTML(S) {
   const fc = buildForecast(S, new Date(), 4);
   if (!fc.rows.length) return '';
   const header = fc.starts.map((d, i) => {
-    const end = addDays(d, 6);
-    return `<div class="fc-cell head${i === 0 ? ' current' : ''}"><span>${i === 0 ? 'Эта неделя' : `Через ${i} нед.`}</span><b>${niceDate(d)} — ${niceDate(end)}</b></div>`;
+    const end = addDays(fc.ends[i], -1);
+    const step = i === 0 ? 'Эта выплата' : `Через ${payoutsWord(i)}`;
+    return `<div class="fc-cell head${i === 0 ? ' current' : ''}"><span>${step}</span><b>${niceDate(d)} — ${niceDate(end)}</b></div>`;
   }).join('');
   const rows = fc.rows.map(r => `<div class="fc-row">
       <div class="fc-name"><b>${esc(r.payment.name)}</b><small>${fmt(r.payment.amount)} ₽ · ${r.payment.period === 'weekly' ? 'еженедельно' : r.payment.period === 'yearly' ? 'ежегодно' : 'ежемесячно'}</small></div>
-      ${r.cells.map((c, i) => `<div class="fc-cell${i === 0 ? ' current' : ''}${c.dueThisWeek ? ' due' : ''}">
-        ${c.dueThisWeek && c.need === 0 ? '<span class="fc-paid">оплата</span>' : c.need > 0 ? `<b class="num">${fmt(c.need)} ₽</b>` : '<span class="fc-zero">—</span>'}
+      ${r.cells.map((c, i) => `<div class="fc-cell${i === 0 ? ' current' : ''}${c.dueThisCycle ? ' due' : ''}">
+        ${c.dueThisCycle && c.need === 0 ? '<span class="fc-paid">оплата</span>' : c.need > 0 ? `<b class="num">${fmt(c.need)} ₽</b>` : '<span class="fc-zero">—</span>'}
       </div>`).join('')}
     </div>`).join('');
   const totals = `<div class="fc-row total">
@@ -101,10 +110,10 @@ function forecastHTML(S) {
     </div>`;
   return `<section class="panel sec plan-forecast">
     <div class="section-head">
-      <h2>График взносов на 4 недели</h2>
-      <span class="plan-hint">каждую неделю — часть суммы</span>
+      <h2>График взносов на 4 выплаты</h2>
+      <span class="plan-hint">с каждой выплаты — часть суммы</span>
     </div>
-    <p class="muted forecast-note">STASH делит каждый платёж на равные части до даты оплаты — откладывай эту сумму каждую неделю.</p>
+    <p class="muted forecast-note">STASH делит каждый платёж на равные части до даты оплаты — откладывай эту сумму с каждой выплаты по своему графику дохода.</p>
     <div class="fc-scroll"><div class="fc-grid">
       <div class="fc-row head"><div class="fc-name head"><span class="eyebrow">Платёж</span></div>${header}</div>
       ${rows}
@@ -118,15 +127,16 @@ export function renderPlan() {
   const now = new Date();
   const plan = planBills(S, now);
   const bags = bagTotals(S);
+  const periodIn = cyclePeriodIn(S.schedule);
 
   const paymentsList = plan.items.length
-    ? plan.items.map(paymentRow).join('')
-    : `<div class="empty plan-empty"><span>Регулярных платежей пока нет.<br>Добавь аренду, кредит, интернет или подписки — STASH разложит их на недельные взносы.</span><button class="btn sm primary" data-action="open-payment">Добавить платёж</button></div>`;
+    ? plan.items.map(item => paymentRow(item, S)).join('')
+    : `<div class="empty plan-empty"><span>Регулярных платежей пока нет.<br>Добавь аренду, кредит, интернет или подписки — STASH разложит их на взносы с каждой выплаты.</span><button class="btn sm primary" data-action="open-payment">Добавить платёж</button></div>`;
 
   const summary = plan.items.length ? `<div class="plan-brief">
     ${plan.total > 0
-      ? `<span>На этой неделе отложить <b>${rub(plan.total)}</b></span>`
-      : '<span>Взносы на эту неделю <b>сделаны</b></span>'}
+      ? `<span>Отложить ${periodIn} <b>${rub(plan.total)}</b></span>`
+      : `<span>Взносы ${periodIn} <b>сделаны</b></span>`}
     <span>В резерве <b class="bill-c">${rub(bags.bills)}</b></span>
     <span><b>${plan.items.length}</b> ${plural(plan.items.length, 'платёж', 'платежа', 'платежей')}</span>
   </div>` : '';

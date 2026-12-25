@@ -5,11 +5,16 @@ import { getState, update, exportJson, importJson, reset } from '../state/store.
 import {
   computeDistribution, applyDistribution, computeDailyPlan, addExpense, reconcileDay,
   addPayment, addSavings, payBill, removePayment, deleteTransaction,
-  bagTotals, goalStats, paymentDue,
+  bagTotals, goalStats, paymentDue, cycleStart,
 } from '../core/finance.js';
 import { rub, fmt, toNumber, pct } from '../core/money.js';
 import { dateStr, niceDate, addDays, plural } from '../core/dates.js';
+import {
+  normalizeSchedule, validateSchedule, scheduleSummary, schedulePreview,
+  paychecksPerMonth, cyclePeriodIn, cycleBalanceNote,
+} from '../core/schedule.js';
 import { open, close, body as modalBody, setTitle, setVariant } from './modal.js';
+import { mountScheduleEditor } from './schedule-form.js';
 import { icon } from './icons.js';
 import { esc } from './html.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, category } from './catalog.js';
@@ -70,7 +75,7 @@ function incomeFormHTML(S) {
         <button type="button" data-mode="manual" class="${S.mode === 'manual' ? 'active' : ''}">${icon('sliders-horizontal', { size: 13 })} Настроить вручную</button>
       </div>
     </div>
-    <p class="modal-text small">Сначала STASH отложит части на ближайшие регулярные платежи, затем — часть на цель. Остаток станет свободными деньгами: их можно тратить, и они делятся по дням до конца недели.</p>
+    <p class="modal-text small">Сначала STASH отложит части на ближайшие регулярные платежи, затем — часть на цель с учётом графика «${esc(scheduleSummary(S.schedule))}». Остаток станет свободными деньгами: их можно тратить, и они делятся по дням до следующей выплаты.</p>
     <p class="field-error" id="incomeError"></p>
     <button class="btn primary lg block" type="submit">Показать распределение</button>
   </form>`;
@@ -175,11 +180,13 @@ function analysisCards(S, plan) {
   const leftAfterGoal = Math.max(0, S.goal.target - (S.saved + plan.savings));
   let savText;
   if (plan.savings > 0) {
-    savText = `На цель «${S.goal.name}» — +${rub(plan.savings)} (недельная норма). Останется собрать ${rub(leftAfterGoal)} из ${rub(S.goal.target)}.`;
+    savText = `На цель «${S.goal.name}» — +${rub(plan.savings)} (норма на выплату). Останется собрать ${rub(leftAfterGoal)} из ${rub(S.goal.target)}.`;
   } else if (S.goal.target > 0) {
+    const savedThisCycle = Boolean(S.week.start) && S.week.start === dateStr(cycleStart(S, new Date()))
+      ? Math.round(S.week.saved || 0) : 0;
     savText = S.saved >= S.goal.target
       ? 'Цель уже достигнута — можно поставить новую в разделе «План».'
-      : `На эту неделю норма по цели уже выполнена${S.week.saved ? ` (${rub(S.week.saved)})` : ''}.`;
+      : `Норма по цели ${cyclePeriodIn(S.schedule)} уже выполнена${savedThisCycle ? ` (${rub(savedThisCycle)})` : ''}.`;
   } else {
     savText = 'Цель не задана — накопления пока не откладываются.';
   }
@@ -200,7 +207,7 @@ function analysisCards(S, plan) {
   } else if (shares.length && plan.bills > 0) {
     billText = `${rub(plan.bills)} разложены по ${shares.length} ${plural(shares.length, 'платежу', 'платежам', 'платежам')} — по частям до даты оплаты.`;
   } else if (plan.billItems.length) {
-    billText = 'Все регулярные платежи на ближайшие недели уже отложены — новые взносы не нужны.';
+    billText = 'Все регулярные платежи на ближайшие выплаты уже отложены — новые взносы не нужны.';
   } else {
     billText = 'Регулярных платежей пока нет. Добавь их в разделе «План», чтобы STASH откладывал на них заранее.';
   }
@@ -211,7 +218,7 @@ function analysisCards(S, plan) {
     const rest = plan.freeNow > 0 ? `${rub(plan.freeNow)} уже были свободны на счёте, ` : '';
     items.push({ tone: 'life', text: `${rest}поступление добавит ${rub(plan.main)}. Итого свободно ${rub(plan.freeAfter)} — это ${rub(plan.dailyPreview)} в день на ${days} ${plural(days, 'день', 'дня', 'дней')}. Платежи и накопления в эту сумму не входят.` });
   } else {
-    items.push({ tone: 'life', text: 'Свободных денег в этой неделе нет: всё ушло на платежи и накопления. Попробуй уменьшить накопления или платежи вручную.' });
+    items.push({ tone: 'life', text: `Свободных денег ${cyclePeriodIn(S.schedule)} нет: всё ушло на платежи и накопления. Попробуй уменьшить накопления или платежи вручную.` });
   }
 
   return `<div class="analysis">
@@ -241,7 +248,7 @@ function distParts(S, plan) {
     </div>`,
     analysis: analysisCards(S, plan),
     daily: `<div class="balance-row total"><span>Свободно после дохода</span><b>${rub(plan.freeAfter)}</b></div>
-      <p class="dist-note">${carry}${plan.freeNow > 0 ? `. Свободные деньги — это и есть остаток недели: в банке минус накопления и резерв платежей` : ' — делятся по дням, платежи и цель неприкосновенны'}.</p>
+      <p class="dist-note">${carry}${plan.freeNow > 0 ? `. Свободные деньги — это и есть ${cycleBalanceNote(S.schedule)}: в банке минус накопления и резерв платежей` : ' — делятся по дням, платежи и цель неприкосновенны'}.</p>
       <div class="dist-daily"><span>Дневной лимит на ${days} ${plural(days, 'день', 'дня', 'дней')}</span><b class="num">${rub(plan.dailyPreview)}</b></div>`,
     confirmDisabled: plan.main < 0,
   };
@@ -255,9 +262,9 @@ function distributionHTML(plan) {
     <div class="dist-source">
       <div><span class="eyebrow">${esc(p.label)} · ${niceDate(new Date(`${p.date}T12:00:00`))}</span><b class="num">${rub(plan.amount)}</b></div>
       <span class="pill income">${plan.sameWeek
-        ? 'добавим к текущей неделе'
-        : plan.daysLeft === 7
-          ? `7 дней с ${niceDate(new Date(`${p.date}T12:00:00`))}`
+        ? 'добавим к текущему циклу'
+        : plan.daysLeft >= plan.cycleDays
+          ? `${plan.cycleDays} ${plural(plan.cycleDays, 'день', 'дня', 'дней')} с ${niceDate(new Date(`${p.date}T12:00:00`))}`
           : `${plan.daysLeft} ${plural(plan.daysLeft, 'день', 'дня', 'дней')} до ${niceDate(addDays(new Date(`${plan.weekEnd}T12:00:00`), -1))}`}</span>
     </div>
     ${p.manual ? `<div class="manual-box">
@@ -361,25 +368,25 @@ function expenseHintHTML(S, date, amount) {
   const today = dateStr(new Date());
   if (!dp.active) {
     return dp.upcoming
-      ? `<span class="muted">Неделя дохода начнётся ${niceDate(dp.start)} — до этого дня лимит не ограничен.</span>`
-      : `<span class="muted">Лимит появится после ввода зарплаты.</span>`;
+      ? `<span class="muted">Следующий цикл дохода начнётся ${niceDate(dp.start)} — до этого дня лимит не ограничен.</span>`
+      : `<span class="muted">Лимит появится после ввода дохода.</span>`;
   }
   if (date !== today) {
     const day = dp.days.find(d => d.date === date);
-    if (!day) return `<span class="muted">Дата вне текущей недели — расход всё равно уменьшит свободные деньги и лимиты на оставшиеся дни.</span>`;
+    if (!day) return `<span class="muted">Дата вне текущего цикла — расход всё равно уменьшит свободные деньги и лимиты на оставшиеся дни.</span>`;
     const v = Math.round(amount);
     if (day.cmp < 0) {
       const after = Math.max(0, Math.floor(Math.max(0, dp.free - v) / dp.daysLeft));
       return v > 0
         ? `<span class="hint-warn">Расход задним числом: лимит на сегодня станет ${rub(after)} вместо ${rub(dp.todayPlan)}.</span>`
-        : `<span class="muted">Расход задним числом пересчитает лимиты на оставшиеся дни недели.</span>`;
+        : `<span class="muted">Расход задним числом пересчитает лимиты на оставшиеся дни цикла.</span>`;
     }
     return `<span class="muted">Расход на будущую дату не изменит сегодняшний лимит.</span>`;
   }
   const left = dp.todayLeft - amount;
   if (amount <= 0) return `<span class="muted">Сегодня можно потратить ещё ${rub(dp.todayLeft)} из ${rub(dp.todayPlan)}.</span>`;
   if (left >= 0) return `<span class="hint-ok">В лимите: останется ${rub(left)} на сегодня.</span>`;
-  return `<span class="hint-warn">Лимит дня будет превышен на ${rub(-left)} — остаток недели пересчитается.</span>`;
+  return `<span class="hint-warn">Лимит дня будет превышен на ${rub(-left)} — остаток цикла пересчитается.</span>`;
 }
 
 export function openExpense() {
@@ -537,7 +544,7 @@ export function openPayment() {
           <button type="button" data-priority="flexible">Можно перенести</button>
         </div>
       </div>
-      <p class="modal-text small">STASH поделит сумму на число недель до оплаты и будет откладывать её частями с каждой зарплаты. Например, 24 000 ₽ за 4 недели — это 6 000 ₽ в неделю.</p>
+      <p class="modal-text small">STASH поделит сумму на число выплат до оплаты и будет откладывать её частями с каждой выплаты по твоему графику дохода. Например, 24 000 ₽ за 4 выплаты — это 6 000 ₽ с каждой.</p>
       <p class="field-error" id="paymentError"></p>
       <button class="btn primary lg block" type="submit">Добавить платёж</button>
     </form>`,
@@ -591,7 +598,7 @@ export function confirmRemovePayment(id) {
   if (!p) return;
   confirmDialog({
     title: 'Удалить платёж?',
-    text: `«${p.name}» больше не будет учитываться в распределении. Зарезервированные ${rub(p.reserved || 0)} останутся на счёте и вернутся в свободные деньги — остаток недели и дневной лимит вырастут.`,
+    text: `«${p.name}» больше не будет учитываться в распределении. Зарезервированные ${rub(p.reserved || 0)} останутся на счёте и вернутся в свободные деньги — ${cycleBalanceNote(getState().schedule)} и дневной лимит вырастут.`,
     confirmLabel: 'Удалить',
     danger: true,
     onConfirm: () => {
@@ -650,10 +657,10 @@ export function openGoal() {
     const target = Math.max(0, Math.round(toNumber(targetEl.value)));
     const months = Math.max(1, Math.round(toNumber(monthsEl.value)));
     const left = Math.max(0, target - S.saved);
-    const need = Math.ceil(left / (months * 4.345));
+    const need = Math.ceil(left / (months * paychecksPerMonth(S.schedule)));
     hint.innerHTML = left <= 0
       ? `<span class="hint-ok">Цель уже покрыта накоплениями</span>`
-      : `<span class="muted">Осталось ${rub(left)} → примерно <b>${rub(need)}</b> в неделю</span>`;
+      : `<span class="muted">Осталось ${rub(left)} → примерно <b>${rub(need)}</b> с каждой выплаты</span>`;
   };
   targetEl.addEventListener('input', refresh);
   monthsEl.addEventListener('input', refresh);
@@ -697,7 +704,7 @@ export function openSave() {
         <div class="source-pick" id="saveSource" role="radiogroup" aria-label="Источник пополнения">
           <button type="button" class="source-opt active" data-source="transfer" role="radio" aria-checked="true">
             <span class="source-ico">${icon('arrow-left-right', { size: 17 })}</span>
-            <span class="source-text"><b>Перевести со счёта</b><small>Из свободных денег — тех, что делятся по дням недели</small></span>
+            <span class="source-text"><b>Перевести со счёта</b><small>Из свободных денег — тех, что делятся по дням цикла</small></span>
           </button>
           <button type="button" class="source-opt" data-source="cash" role="radio" aria-checked="false">
             <span class="source-ico">${icon('banknote', { size: 17 })}</span>
@@ -728,9 +735,10 @@ export function openSave() {
   const freeLabel = bags.free < 0 ? `−${fmt(-bags.free)} ₽` : `${fmt(free)} ₽`;
   const dp = computeDailyPlan(S);
   const daysLeft = dp.daysLeft || 0;
-  // Свободные деньги — это и есть остаток недели: банк минус накопления и резерв
+  // Свободные деньги — это и есть остаток цикла: банк минус накопления и резерв
   // платежей. Из них делятся лимиты по дням, поэтому перевод уменьшает и их.
   const breakdown = `в банке ${rub(bags.bank)} минус накопления ${rub(bags.saved)} и резерв платежей ${rub(bags.bills)}`;
+  const freeNote = cycleBalanceNote(S.schedule);
   const refresh = () => {
     const v = Math.max(0, Math.round(toNumber(amountEl.value)));
     const leftToGoal = Math.max(0, S.goal.target - S.saved - v);
@@ -742,8 +750,8 @@ export function openSave() {
     });
     freePreset.style.display = source === 'transfer' ? '' : 'none';
     note.innerHTML = source === 'transfer'
-      ? `Свободно: <b>${freeLabel}</b> — это ${breakdown}.${bags.free < 0 ? ' Назначено больше, чем есть на счёте.' : ''} Это те деньги, что делятся по дням недели и которые можно тратить. Перевод в накопления уменьшит свободные деньги и дневной лимит, а платежи не тронет.`
-      : `Наличные не входят в свободные деньги: банк и накопления вырастут одинаково, а остаток недели и дневной лимит останутся прежними.`;
+      ? `Свободно: <b>${freeLabel}</b> — это ${breakdown}.${bags.free < 0 ? ' Назначено больше, чем есть на счёте.' : ''} Это те деньги, что делятся по дням цикла и которые можно тратить. Перевод в накопления уменьшит свободные деньги и дневной лимит, а платежи не тронет.`
+      : `Наличные не входят в свободные деньги: банк и накопления вырастут одинаково, а ${freeNote} и дневной лимит останутся прежними.`;
     submit.innerHTML = source === 'transfer' ? 'Перевести в накопления' : 'Добавить наличные';
     if (source === 'cash') {
       hint.innerHTML = v > 0
@@ -752,7 +760,7 @@ export function openSave() {
       return;
     }
     const perDay = daysLeft > 0 ? Math.floor(afterFree / daysLeft) : 0;
-    if (v <= 0) hint.innerHTML = `<span class="muted">Доступно для перевода: ${rub(free)}${daysLeft > 0 ? ` · это ${rub(dp.todayPlan)} в день до конца недели` : ''}</span>`;
+    if (v <= 0) hint.innerHTML = `<span class="muted">Доступно для перевода: ${rub(free)}${daysLeft > 0 ? ` · это ${rub(dp.todayPlan)} в день до конца цикла` : ''}</span>`;
     else if (v > free) hint.innerHTML = `<span class="hint-warn">${bags.free < 0 ? 'Свободных денег на счёте нет — пополни наличными' : `Доступно только ${rub(free)} — уменьши сумму или выбери «Добавить наличные»`}.</span>`;
     else hint.innerHTML = `<span class="hint-ok">Останется свободно ${rub(afterFree)}${daysLeft > 0 ? ` · ${rub(perDay)} в день на ${daysLeft} ${plural(daysLeft, 'день', 'дня', 'дней')}` : ''} · до цели ${rub(leftToGoal)}</span>`;
   };
@@ -810,6 +818,44 @@ function helpHTML(label, text, { up = false } = {}) {
   </details>`;
 }
 
+export function openSchedule() {
+  const S = getState();
+  open({
+    title: 'График дохода', eyebrow: 'Настройки',
+    body: `<form id="scheduleForm" novalidate>
+      <p class="modal-text small">${icon('info', { size: 14 })} <span>STASH подстроит длину цикла, дневной лимит и взносы на платежи под выбранный ритм. Введённые операции, баланс и резервы сохранятся.</span></p>
+      <div id="scheduleEditorHost"></div>
+      <p class="field-error" id="scheduleError"></p>
+      <div class="form-actions">
+        <button class="btn" type="button" data-modal-close>Отмена</button>
+        <button class="btn primary" type="submit">${icon('check', { size: 15 })} Сохранить график</button>
+      </div>
+    </form>`,
+  });
+  const form = document.getElementById('scheduleForm');
+  const host = document.getElementById('scheduleEditorHost');
+  const err = document.getElementById('scheduleError');
+  if (!form || !host) return;
+  const editor = mountScheduleEditor(host, S.schedule, {
+    onChange: () => { err.textContent = ''; },
+  });
+  form.querySelector('[data-modal-close]')?.addEventListener('click', () => close());
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const res = editor.validate();
+    if (!res.ok) {
+      err.textContent = res.error;
+      playSound('error');
+      return;
+    }
+    const next = normalizeSchedule(editor.get());
+    update(st => { st.schedule = next; });
+    close();
+    playSound('save');
+    toast(`График дохода обновлён · ${scheduleSummary(next)}`);
+  });
+}
+
 export function openSettings() {
   const S = getState();
   open({
@@ -830,6 +876,20 @@ export function openSettings() {
           </div>
           ${switchHTML('setSound', 'Звуки', S.settings.sound !== false)}
           ${switchHTML('setEffects', 'Эффекты', S.settings.effects !== false)}
+        </section>
+
+        <section class="settings-group">
+          <div class="settings-head">
+            <h3 class="settings-title">График дохода</h3>
+            ${helpHTML('График дохода', 'От ритма поступлений зависит длина цикла: свободные деньги делятся по дням до следующей выплаты, а платежи и цель копятся частями с каждой выплаты. График можно поменять в любой момент — данные и резервы останутся на месте.')}
+          </div>
+          <div class="schedule-row">
+            <div class="schedule-summary">
+              <b>${esc(scheduleSummary(S.schedule))}</b>
+              <small>${esc(schedulePreview(S.schedule))}</small>
+            </div>
+            <button class="btn sm" type="button" id="editScheduleBtn">Изменить</button>
+          </div>
         </section>
 
         <section class="settings-group">
@@ -881,6 +941,11 @@ export function openSettings() {
   };
   toggle('setSound', 'sound');
   toggle('setEffects', 'effects');
+
+  document.getElementById('editScheduleBtn')?.addEventListener('click', () => {
+    playSound('open');
+    openSchedule();
+  });
 
   const themeEl = document.getElementById('setTheme');
   themeEl?.addEventListener('click', e => {

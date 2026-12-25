@@ -46,15 +46,15 @@ export function gateHTML() {
         </div>
 
         <div class="gate-week" aria-hidden="true">
-          <span class="gate-week-label">7 дней · свободные деньги</span>
+          <span class="gate-week-label">до следующей выплаты · свободные деньги</span>
           <span class="gate-week-bars">
             ${WEEK_BARS.map((h, i) => `<i style="--h:${h};--i:${i}"></i>`).join('')}
           </span>
         </div>
 
         <ul class="gate-feats">
-          <li>${icon('wallet', { size: 17 })}<span><b>Раскладывает зарплату</b><small>платежи · накопления · свободные деньги</small></span></li>
-          <li>${icon('repeat', { size: 17 })}<span><b>Делит платежи по неделям</b><small>каждый — частями до оплаты</small></span></li>
+          <li>${icon('repeat', { size: 17 })}<span><b>Подстраивается под график дохода</b><small>раз в месяц, неделю, две или нерегулярно</small></span></li>
+          <li>${icon('repeat', { size: 17 })}<span><b>Делит платежи на части</b><small>откладывает с каждой выплаты до оплаты</small></span></li>
           <li>${icon('sparkles', { size: 17 })}<span><b>Делит свободные деньги по дням</b><small>их можно тратить, не задевая платежи</small></span></li>
         </ul>
 

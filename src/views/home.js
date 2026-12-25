@@ -1,10 +1,13 @@
 // Экран «Обзор»: баланс на счёте, витрина конвертов, быстрые действия,
-// план на 7 дней, сводка недели и сайдбар (цель и деньги).
+// план по дням цикла, сводка цикла и сайдбар (цель и деньги).
 
 import { getState } from '../state/store.js';
 import {
   computeDailyPlan, bagTotals, goalStats, planBills,
 } from '../core/finance.js';
+import {
+  cycleTitle, cycleEndLabel, cycleBalanceNote, cycleFreeTitle, cyclePill,
+} from '../core/schedule.js';
 import { rub, fmt, pct } from '../core/money.js';
 import {
   niceDate, addDays, parseDate,
@@ -33,7 +36,7 @@ function balanceHTML(S, dp) {
     },
     {
       tint: 'green', action: 'open-daily', icon: 'wallet', label: 'Свободно', value: Math.max(0, bags.free),
-      note: bags.free > 0 ? 'остаток недели' : 'свободного нет', pill: 'неделя',
+      note: bags.free > 0 ? cycleBalanceNote(S.schedule) : 'свободного нет', pill: cyclePill(S.schedule),
     },
     {
       tint: 'red', action: 'open-save', icon: 'piggy-bank', label: 'Копилка', value: Math.max(0, S.saved),
@@ -267,23 +270,25 @@ function dayHTML(d, idx) {
   </div>`;
 }
 
-function dayPlanHTML(dp) {
+function dayPlanHTML(dp, S) {
   const head = `<div class="section-head">
       <h2>План по дням</h2>
+      ${dp.exists ? `<span class="plan-hint">${niceDate(dp.start)} — ${niceDate(addDays(dp.end, -1))}</span>` : ''}
     </div>`;
   if (!dp.exists) {
     return `<section class="sec">
       ${head}
-      <div class="empty compact day-empty"><span>После ввода зарплаты здесь появится план трат на 7 дней с даты поступления.</span><button class="btn sm primary" data-action="open-income">Внести доход</button></div>
+      <div class="empty compact day-empty"><span>После ввода дохода здесь появится план трат по дням — до следующей выплаты по твоему графику.</span><button class="btn sm primary" data-action="open-income">Внести доход</button></div>
     </section>`;
   }
+  const long = dp.days.length > 7 ? ' long' : '';
   return `<section class="sec">
     ${head}
-    <div class="day-deck">${dp.days.map(dayHTML).join('')}</div>
+    <div class="day-deck${long}">${dp.days.map(dayHTML).join('')}</div>
   </section>`;
 }
 
-// ── Сводка недели ───────────────────────────────────────────────────────────
+// ── Сводка цикла ────────────────────────────────────────────────────────────
 
 function weekHTML(S, dp) {
   const has = dp.exists;
@@ -294,11 +299,12 @@ function weekHTML(S, dp) {
   const over = spent > pool && pool > 0;
   const end = has ? niceDate(addDays(dp.end, -1)) : '';
   const note = !has ? 'свободных денег пока нет'
-    : !pool ? 'свободных денег на этой неделе нет'
+    : !pool ? `свободных денег ${cycleBalanceNote(S.schedule)} нет`
       : over ? `Потрачено на ${rub(spent - pool)} больше доступного` : `${Math.round(share)}% доступных потрачено`;
   return `<section class="sec">
     <div class="section-head">
-      <h2>Текущая неделя</h2>
+      <h2>${cycleTitle(S.schedule)}</h2>
+      ${has ? `<span class="plan-hint">${niceDate(dp.start)} — ${end}</span>` : ''}
     </div>
     <div class="wk">
       <div class="wk-lead">
@@ -309,7 +315,7 @@ function weekHTML(S, dp) {
         <div class="wk-stat"><span class="eyebrow">Потрачено</span><b>${rub(spent)}</b></div>
       </div>
       <div class="wk-track" role="progressbar" aria-label="Потрачено из доступных" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share)}"><i class="${over ? 'over' : ''}" style="width:${share}%"></i></div>
-      <div class="wk-foot"><span>${note}</span><span>${has ? `До конца недели — ${end}` : ''}</span></div>
+      <div class="wk-foot"><span>${note}</span><span>${has ? `${cycleEndLabel(S.schedule)} — ${end}` : ''}</span></div>
     </div>
   </section>`;
 }
@@ -333,7 +339,7 @@ function quickBarHTML() {
 
 function dueLabel(S) {
   const plan = planBills(S, new Date());
-  const due = plan.items.filter(x => x.dueThisWeek);
+  const due = plan.items.filter(x => x.dueThisCycle);
   if (!due.length) return '';
   const ready = due.filter(x => x.remaining === 0);
   const first = ready[0] || due[0];
@@ -437,7 +443,7 @@ function sideHTML(S) {
       </div>` : `<div class="money-bar empty" aria-hidden="true"></div>`}
       <div class="money-rows">
         <div class="money-row${overBag ? ' neg' : ''}">
-          <span class="money-key"><i class="money-dot free"></i>Свободно на неделю</span>
+          <span class="money-key"><i class="money-dot free"></i>${cycleFreeTitle(S.schedule)}</span>
           <b>${overBag ? `−${rub(-bags.free)}` : rub(bags.free)}</b>
           <em>${overBag ? '—' : `${freePct}%`}</em>
         </div>
@@ -452,7 +458,7 @@ function sideHTML(S) {
           <em>${billsPct}%</em>
         </div>
       </div>
-      ${overBag ? `<p class="warn-note">${icon('triangle-alert', { size: 14 })}<span>Назначено больше, чем есть на счёте. Пополни баланс в настройках или уменьши цель.</span></p>` : `<p class="money-note">Свободные деньги — остаток недели: их можно тратить, не задевая накопления и платежи.</p>`}
+      ${overBag ? `<p class="warn-note">${icon('triangle-alert', { size: 14 })}<span>Назначено больше, чем есть на счёте. Пополни баланс в настройках или уменьши цель.</span></p>` : `<p class="money-note">Свободные деньги — ${cycleBalanceNote(S.schedule)}: их можно тратить, не задевая накопления и платежи.</p>`}
     </section>
   </aside>`;
 }
@@ -466,7 +472,7 @@ export function renderHome() {
       <main class="col">
         ${balanceHTML(S, dp)}
         ${quickBarHTML()}
-        ${dayPlanHTML(dp)}
+        ${dayPlanHTML(dp, S)}
         ${dueText ? `<p class="due-line">${icon('receipt', { size: 13 })}<span>${esc(dueText)}</span><button type="button" class="link-btn" data-action="nav" data-view="plan">Платежи</button></p>` : ''}
         ${dp.exists ? weekHTML(S, dp) : ''}
       </main>
