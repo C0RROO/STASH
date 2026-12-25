@@ -82,25 +82,6 @@ npm run preview  # предпросмотр собранной версии
 
 Бюджет хранится в Firestore (`users/{uid}`), вход — через Google. Сессия сохраняется на устройстве через Firebase Auth, поэтому после перезапуска сайта или приложения вход не нужен. Пока пользователь не вошёл, приложение не показывает и не хранит данные.
 
-Конфигурация проекта лежит в `src/cloud/firebase-config.js`. Чтобы всё заработало, в [консоли Firebase](https://console.firebase.google.com/project/stash-4b4ea):
-
-1. **Authentication → Sign-in method** — включить провайдер **Google**.
-2. **Authentication → Settings → Authorized domains** — добавить домен, где открывается сайт (например, `stash-4b4ea.web.app` и `localhost`). Вход через `file://` браузеры блокируют — нужен http/https.
-3. **Firestore Database** — создать базу и опубликовать правила: каждый пользователь видит только свой документ.
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
-
-4. Опубликовать сборку: `firebase deploy --only hosting` (или любой https-хостинг).
-
 ## Структура
 
 - `src/core/` — финансовая логика без привязки к DOM: `dates.js`, `money.js`, `schedule.js` (модель графика дохода, следующие выплаты, длина цикла), `finance.js` (распределение дохода, дневной план, взносы по платежам, прогноз, статистика месяца).
