@@ -92,3 +92,6 @@ npm run preview  # предпросмотр собранной версии
 - `src/styles/` — `tokens.css` (CSS-переменные и темы), `base.css`, `layout.css`, `components.css`, `views.css`, `gate.css`.
 - `src/app.js`, `src/main.js`, `index.html` — точка входа и каркас приложения.
 - `git_images/` — скриншоты для README.
+
+
+@AI proj@
